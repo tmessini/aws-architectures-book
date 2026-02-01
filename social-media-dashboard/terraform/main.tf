@@ -74,14 +74,24 @@ module "s3" {
 # IAM Roles and Policies
 ################################################################################
 
+module "secrets_manager" {
+  source = "./modules/secrets-manager"
+
+  project_name = local.project_name
+  environment  = var.environment
+
+  tags = local.common_tags
+}
+
 module "iam" {
   source = "./modules/iam"
 
-  project_name           = local.project_name
-  raw_bucket_arn         = module.s3.raw_bucket_arn
-  processed_bucket_arn   = module.s3.processed_bucket_arn
+  project_name              = local.project_name
+  raw_bucket_arn            = module.s3.raw_bucket_arn
+  processed_bucket_arn      = module.s3.processed_bucket_arn
   athena_results_bucket_arn = module.s3.athena_results_bucket_arn
-  environment            = var.environment
+  social_media_secrets_arn  = module.secrets_manager.secret_arn
+  environment               = var.environment
 
   tags = local.common_tags
 }
@@ -122,12 +132,14 @@ module "lambda" {
   lambda_role_arn = module.iam.lambda_role_arn
 
   # Resource references
-  firehose_stream_name      = module.kinesis_firehose.stream_name
-  raw_bucket_name           = module.s3.raw_bucket_name
-  raw_bucket_arn            = module.s3.raw_bucket_arn
-  processed_bucket_name     = module.s3.processed_bucket_name
-  athena_database           = module.glue.database_name
+  firehose_stream_name       = module.kinesis_firehose.stream_name
+  raw_bucket_name            = module.s3.raw_bucket_name
+  raw_bucket_arn             = module.s3.raw_bucket_arn
+  processed_bucket_name      = module.s3.processed_bucket_name
+  athena_database            = module.glue.database_name
   athena_results_bucket_name = module.s3.athena_results_bucket_name
+  social_media_secrets_arn   = module.secrets_manager.secret_arn
+  search_keywords            = var.search_keywords
 
   tags = local.common_tags
 }
@@ -165,6 +177,26 @@ module "athena" {
 # CloudWatch Monitoring
 ################################################################################
 
+################################################################################
+# EventBridge - Connector Schedule
+################################################################################
+
+module "eventbridge" {
+  source = "./modules/eventbridge"
+
+  project_name                   = local.project_name
+  connector_lambda_arn           = module.lambda.connector_function_arn
+  connector_lambda_function_name = module.lambda.connector_function_name
+  schedule_expression            = var.connector_schedule_expression
+  environment                    = var.environment
+
+  tags = local.common_tags
+}
+
+################################################################################
+# CloudWatch Monitoring
+################################################################################
+
 module "cloudwatch" {
   source = "./modules/cloudwatch"
 
@@ -174,6 +206,7 @@ module "cloudwatch" {
     module.lambda.ingestion_function_name,
     module.lambda.sentiment_processor_function_name,
     module.lambda.query_function_name,
+    module.lambda.connector_function_name,
   ]
   environment = var.environment
 

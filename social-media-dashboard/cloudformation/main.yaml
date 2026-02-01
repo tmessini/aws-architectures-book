@@ -90,11 +90,26 @@ Resources:
         - Key: Environment
           Value: !Ref Environment
 
+  # Secrets Manager
+  SecretsStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/secrets-manager.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
   # IAM Roles
   IAMStack:
     Type: AWS::CloudFormation::Stack
     DependsOn:
       - S3Stack
+      - SecretsStack
     Properties:
       TemplateURL: ./nested/iam.yaml
       Parameters:
@@ -103,6 +118,7 @@ Resources:
         RawBucketArn: !GetAtt S3Stack.Outputs.RawBucketArn
         ProcessedBucketArn: !GetAtt S3Stack.Outputs.ProcessedBucketArn
         AthenaResultsBucketArn: !GetAtt S3Stack.Outputs.AthenaResultsBucketArn
+        SocialMediaSecretsArn: !GetAtt SecretsStack.Outputs.SecretArn
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -150,6 +166,7 @@ Resources:
         ProcessedBucketName: !GetAtt S3Stack.Outputs.ProcessedBucketName
         AthenaDatabase: !GetAtt GlueStack.Outputs.DatabaseName
         AthenaResultsBucketName: !GetAtt S3Stack.Outputs.AthenaResultsBucketName
+        SocialMediaSecretsArn: !GetAtt SecretsStack.Outputs.SecretArn
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -186,6 +203,24 @@ Resources:
         ProjectName: !Ref ProjectName
         AthenaResultsBucketName: !GetAtt S3Stack.Outputs.AthenaResultsBucketName
         DatabaseName: !GetAtt GlueStack.Outputs.DatabaseName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # EventBridge - Connector Schedule
+  EventBridgeStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - LambdaStack
+    Properties:
+      TemplateURL: ./nested/eventbridge.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        ConnectorFunctionArn: !GetAtt LambdaStack.Outputs.ConnectorFunctionArn
+        ConnectorFunctionName: !GetAtt LambdaStack.Outputs.ConnectorFunctionName
       Tags:
         - Key: Project
           Value: !Ref ProjectName

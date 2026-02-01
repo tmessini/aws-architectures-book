@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     # Processing Configuration
     batch_size: int = Field(default=25, alias="BATCH_SIZE")
 
+    # Social Media Connector Configuration
+    social_media_secrets_arn: str = Field(default="", alias="SOCIAL_MEDIA_SECRETS_ARN")
+    connector_max_results: int = Field(default=100, alias="CONNECTOR_MAX_RESULTS")
+    connector_timeout: int = Field(default=60, alias="CONNECTOR_TIMEOUT")
+    search_keywords: list[str] = Field(default_factory=list, alias="SEARCH_KEYWORDS")
+
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
         default="INFO",

@@ -148,6 +148,22 @@ resource "aws_iam_role_policy" "lambda_comprehend" {
   })
 }
 
+resource "aws_iam_role_policy" "lambda_secrets_manager" {
+  name = "${var.project_name}-lambda-secrets-manager"
+  role = aws_iam_role.lambda.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "secretsmanager:GetSecretValue",
+      ]
+      Resource = var.social_media_secrets_arn
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "lambda_athena" {
   name = "${var.project_name}-lambda-athena"
   role = aws_iam_role.lambda.id

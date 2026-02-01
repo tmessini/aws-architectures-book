@@ -1,0 +1,41 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Social Media Dashboard - EventBridge Connector Schedule'
+
+Parameters:
+  Environment:
+    Type: String
+  ProjectName:
+    Type: String
+  ConnectorFunctionArn:
+    Type: String
+  ConnectorFunctionName:
+    Type: String
+  ScheduleExpression:
+    Type: String
+    Default: 'rate(5 minutes)'
+
+Resources:
+  ConnectorScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${ProjectName}-${Environment}-connector-schedule'
+      Description: Triggers social media connector Lambda every 5 minutes
+      ScheduleExpression: !Ref ScheduleExpression
+      State: ENABLED
+      Targets:
+        - Arn: !Ref ConnectorFunctionArn
+          Id: connector-lambda
+
+  ConnectorLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ConnectorFunctionName
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt ConnectorScheduleRule.Arn
+
+Outputs:
+  RuleArn:
+    Value: !GetAtt ConnectorScheduleRule.Arn
+  RuleName:
+    Value: !Ref ConnectorScheduleRule

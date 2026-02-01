@@ -27,3 +27,13 @@ output "query_function_arn" {
   description = "ARN of the query Lambda function"
   value       = aws_lambda_function.query.arn
 }
+
+output "connector_function_name" {
+  description = "Name of the connector Lambda function"
+  value       = aws_lambda_function.connector.function_name
+}
+
+output "connector_function_arn" {
+  description = "ARN of the connector Lambda function"
+  value       = aws_lambda_function.connector.arn
+}

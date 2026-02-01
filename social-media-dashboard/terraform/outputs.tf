@@ -57,6 +57,23 @@ output "query_function_name" {
   value       = module.lambda.query_function_name
 }
 
+output "connector_function_name" {
+  description = "Name of the connector Lambda function"
+  value       = module.lambda.connector_function_name
+}
+
+# Secrets Manager
+output "social_media_secrets_arn" {
+  description = "ARN of the social media credentials secret"
+  value       = module.secrets_manager.secret_arn
+}
+
+# EventBridge
+output "connector_schedule_rule" {
+  description = "Name of the EventBridge connector schedule rule"
+  value       = module.eventbridge.rule_name
+}
+
 # CloudWatch Dashboard
 output "cloudwatch_dashboard_url" {
   description = "URL to the CloudWatch dashboard"

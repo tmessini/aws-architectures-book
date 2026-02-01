@@ -24,6 +24,12 @@ Parameters:
     Type: String
   AthenaResultsBucketName:
     Type: String
+  SocialMediaSecretsArn:
+    Type: String
+    Default: ''
+  SearchKeywords:
+    Type: String
+    Default: ''
 
 Resources:
   IngestionFunction:
@@ -109,7 +115,39 @@ Resources:
         - Key: Project
           Value: !Ref ProjectName
 
+  ConnectorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-connector'
+      Runtime: python3.12
+      Handler: src.handlers.connector_handler.handler
+      MemorySize: 1024
+      Timeout: 300
+      Role: !Ref LambdaRoleArn
+      ReservedConcurrentExecutions: 1
+      TracingConfig:
+        Mode: Active
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          LOG_LEVEL: INFO
+          POWERTOOLS_SERVICE_NAME: !Ref ProjectName
+          FIREHOSE_STREAM_NAME: !Ref FirehoseStreamName
+          SOCIAL_MEDIA_SECRETS_ARN: !Ref SocialMediaSecretsArn
+          CONNECTOR_MAX_RESULTS: '100'
+          CONNECTOR_TIMEOUT: '60'
+          SEARCH_KEYWORDS: !Ref SearchKeywords
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: !Ref ProjectName
+
 Outputs:
+  ConnectorFunctionArn:
+    Value: !GetAtt ConnectorFunction.Arn
+  ConnectorFunctionName:
+    Value: !Ref ConnectorFunction
   IngestionFunctionArn:
     Value: !GetAtt IngestionFunction.Arn
   IngestionFunctionName:

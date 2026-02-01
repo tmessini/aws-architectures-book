@@ -14,6 +14,9 @@ from .exceptions import (
     SentimentAnalysisError,
     IngestionError,
     ValidationError,
+    ConnectorError,
+    RateLimitError,
+    AuthenticationError,
 )
 
 __all__ = [
@@ -29,4 +32,7 @@ __all__ = [
     "SentimentAnalysisError",
     "IngestionError",
     "ValidationError",
+    "ConnectorError",
+    "RateLimitError",
+    "AuthenticationError",
 ]

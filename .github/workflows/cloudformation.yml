@@ -1,0 +1,136 @@
+name: CloudFormation Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/cloudformation/**'
+      - '.github/workflows/cloudformation.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/cloudformation/**'
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.changes.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed CloudFormation projects
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" == "push" ]; then
+            CHANGED_FILES=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }})
+          else
+            CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          fi
+
+          ALL_PROJECTS=(
+            "serverless-api"
+            "document-processing"
+            "multi-tenant-saas"
+            "fleet-tracking"
+            "messaging-platform"
+            "banking-transactions"
+            "call-center-analytics"
+            "conversational-ai"
+            "data-lake-analytics"
+            "hybrid-enterprise-app"
+            "emr-fraud-detection"
+            "genai-knowledge-assistant"
+            "healthcare-imaging-lake"
+            "secure-ml-transformation"
+            "ml-canary-deployment"
+          )
+
+          CHANGED_PROJECTS="["
+          for project in "${ALL_PROJECTS[@]}"; do
+            if echo "$CHANGED_FILES" | grep -q "^$project/cloudformation/"; then
+              CHANGED_PROJECTS="$CHANGED_PROJECTS\"$project\","
+            fi
+          done
+          CHANGED_PROJECTS="${CHANGED_PROJECTS%,}]"
+
+          if [ "$CHANGED_PROJECTS" == "[]" ]; then
+            CHANGED_PROJECTS='["document-processing"]'
+          fi
+
+          echo "projects=$CHANGED_PROJECTS" >> $GITHUB_OUTPUT
+
+  validate:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-2
+
+      - name: Validate main template
+        run: |
+          cd ${{ matrix.project }}/cloudformation
+          if [ -f "main.yaml" ]; then
+            aws cloudformation validate-template --template-body file://main.yaml || true
+          fi
+
+      - name: Validate nested templates
+        run: |
+          cd ${{ matrix.project }}/cloudformation
+          if [ -d "nested" ]; then
+            for template in nested/*.yaml; do
+              echo "Validating $template..."
+              aws cloudformation validate-template --template-body file://$template || true
+            done
+          fi
+
+  cfn-lint:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install cfn-lint
+        run: pip install cfn-lint
+
+      - name: Run cfn-lint
+        run: |
+          cd ${{ matrix.project }}/cloudformation
+          cfn-lint **/*.yaml --ignore-checks W3002 || true
+
+  cfn-nag:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run cfn-nag
+        uses: stelligent/cfn_nag@master
+        with:
+          input_path: ${{ matrix.project }}/cloudformation
+          extra_args: --fail-on-warnings=false

@@ -15,4 +15,4 @@ pydantic-settings>=2.6.0
 orjson>=3.10.0
 
 # Type stubs for AWS (optional, for IDE support)
-boto3-stubs[firehose,s3,translate,comprehend,athena]>=1.35.0
+boto3-stubs[firehose,s3,translate,comprehend,athena,secretsmanager]>=1.35.0

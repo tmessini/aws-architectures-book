@@ -118,3 +118,37 @@ resource "aws_lambda_function" "query" {
 
   tags = var.tags
 }
+
+# Connector Function (EventBridge-scheduled)
+resource "aws_lambda_function" "connector" {
+  function_name = "${var.project_name}-connector"
+  role          = var.lambda_role_arn
+  handler       = "handlers.connector_handler.handler"
+  runtime       = var.runtime
+  memory_size   = 1024
+  timeout       = 300
+
+  filename         = data.archive_file.lambda_package.output_path
+  source_code_hash = data.archive_file.lambda_package.output_base64sha256
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  environment {
+    variables = {
+      ENVIRONMENT              = var.environment
+      LOG_LEVEL                = "INFO"
+      POWERTOOLS_SERVICE_NAME  = var.project_name
+      FIREHOSE_STREAM_NAME     = var.firehose_stream_name
+      SOCIAL_MEDIA_SECRETS_ARN = var.social_media_secrets_arn
+      CONNECTOR_MAX_RESULTS    = "100"
+      CONNECTOR_TIMEOUT        = "60"
+      SEARCH_KEYWORDS          = var.search_keywords
+    }
+  }
+
+  reserved_concurrent_executions = 1
+
+  tags = var.tags
+}

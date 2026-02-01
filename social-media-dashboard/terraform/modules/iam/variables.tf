@@ -23,6 +23,12 @@ variable "environment" {
   type        = string
 }
 
+variable "social_media_secrets_arn" {
+  description = "ARN of the Secrets Manager secret"
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   description = "Tags to apply to resources"
   type        = map(string)

@@ -40,7 +40,7 @@ Your marketing department wishes to understand how their products are being repr
 │                                                          ▼                     │
 │  ┌──────────────┐    ┌──────────────────┐    ┌────────────────────────┐        │
 │  │ Amazon       │    │ Amazon Athena    │    │ S3 Bucket              │        │
-│  │ QuickSight   │◀── │ (SQL Queries)   │◀── │ <bucket>/enriched/     │         │
+│  │ QuickSight   │◀── │ (SQL Queries)   │◀── │ <bucket>/enriched/     │        │
 │  │ (Dashboards) │    └──────────────────┘    └────────────────────────┘        │
 │  └──────────────┘              ▲                          ▲                    │
 │                                │                          │                    │

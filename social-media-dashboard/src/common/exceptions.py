@@ -38,3 +38,21 @@ class ConfigurationError(SocialMediaDashboardError):
     """Exception for configuration errors."""
 
     pass
+
+
+class ConnectorError(SocialMediaDashboardError):
+    """Base exception for social media connector errors."""
+
+    pass
+
+
+class RateLimitError(ConnectorError):
+    """Exception for API rate limit errors."""
+
+    pass
+
+
+class AuthenticationError(ConnectorError):
+    """Exception for API authentication errors."""
+
+    pass

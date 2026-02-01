@@ -12,6 +12,9 @@ Parameters:
     Type: String
   AthenaResultsBucketArn:
     Type: String
+  SocialMediaSecretsArn:
+    Type: String
+    Default: ''
 
 Resources:
   FirehoseRole:
@@ -105,6 +108,14 @@ Resources:
                   - comprehend:BatchDetectSentiment
                   - comprehend:DetectDominantLanguage
                 Resource: '*'
+        - PolicyName: SecretsManagerAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref SocialMediaSecretsArn
         - PolicyName: AthenaAccess
           PolicyDocument:
             Version: '2012-10-17'

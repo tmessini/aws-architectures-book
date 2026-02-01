@@ -54,3 +54,9 @@ def get_athena_client():
 def get_cloudwatch_client():
     """Get cached CloudWatch client."""
     return boto3.client("cloudwatch", config=_get_boto_config())
+
+
+@lru_cache
+def get_secrets_manager_client():
+    """Get cached Secrets Manager client."""
+    return boto3.client("secretsmanager", config=_get_boto_config())

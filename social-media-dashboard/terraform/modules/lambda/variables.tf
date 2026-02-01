@@ -61,6 +61,18 @@ variable "athena_results_bucket_name" {
   type        = string
 }
 
+variable "social_media_secrets_arn" {
+  description = "ARN of the Secrets Manager secret for social media credentials"
+  type        = string
+  default     = ""
+}
+
+variable "search_keywords" {
+  description = "Comma-separated search keywords for social media connectors"
+  type        = string
+  default     = ""
+}
+
 variable "tags" {
   description = "Tags to apply to resources"
   type        = map(string)

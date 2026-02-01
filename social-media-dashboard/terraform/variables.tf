@@ -66,6 +66,18 @@ variable "lambda_memory_size" {
   }
 }
 
+variable "connector_schedule_expression" {
+  description = "EventBridge schedule for social media connector"
+  type        = string
+  default     = "rate(5 minutes)"
+}
+
+variable "search_keywords" {
+  description = "Comma-separated search keywords for social media connectors"
+  type        = string
+  default     = ""
+}
+
 variable "lambda_timeout" {
   description = "Timeout for Lambda functions (seconds)"
   type        = number

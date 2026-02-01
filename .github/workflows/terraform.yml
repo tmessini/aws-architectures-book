@@ -1,0 +1,187 @@
+name: Terraform Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/terraform/**'
+      - '.github/workflows/terraform.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/terraform/**'
+
+env:
+  TF_VERSION: '1.6.0'
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.changes.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed Terraform projects
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" == "push" ]; then
+            CHANGED_FILES=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }})
+          else
+            CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          fi
+
+          ALL_PROJECTS=(
+            "serverless-api"
+            "document-processing"
+            "multi-tenant-saas"
+            "fleet-tracking"
+            "messaging-platform"
+            "banking-transactions"
+            "call-center-analytics"
+            "conversational-ai"
+            "data-lake-analytics"
+            "hybrid-enterprise-app"
+            "emr-fraud-detection"
+            "genai-knowledge-assistant"
+            "healthcare-imaging-lake"
+            "secure-ml-transformation"
+            "ml-canary-deployment"
+          )
+
+          CHANGED_PROJECTS="["
+          for project in "${ALL_PROJECTS[@]}"; do
+            if echo "$CHANGED_FILES" | grep -q "^$project/terraform/"; then
+              CHANGED_PROJECTS="$CHANGED_PROJECTS\"$project\","
+            fi
+          done
+          CHANGED_PROJECTS="${CHANGED_PROJECTS%,}]"
+
+          if [ "$CHANGED_PROJECTS" == "[]" ]; then
+            CHANGED_PROJECTS='["document-processing"]'
+          fi
+
+          echo "projects=$CHANGED_PROJECTS" >> $GITHUB_OUTPUT
+
+  validate:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Format Check
+        run: |
+          cd ${{ matrix.project }}/terraform
+          terraform fmt -check -recursive
+
+      - name: Terraform Init
+        run: |
+          cd ${{ matrix.project }}/terraform
+          terraform init -backend=false
+
+      - name: Terraform Validate
+        run: |
+          cd ${{ matrix.project }}/terraform
+          terraform validate
+
+  tflint:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Init TFLint
+        run: tflint --init
+
+      - name: Run TFLint
+        run: |
+          cd ${{ matrix.project }}/terraform
+          tflint --recursive || true
+
+  tfsec:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run tfsec
+        uses: aquasecurity/tfsec-action@v1.0.3
+        with:
+          working_directory: ${{ matrix.project }}/terraform
+          soft_fail: true
+
+  checkov:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: ${{ matrix.project }}/terraform
+          soft_fail: true
+          output_format: sarif
+          output_file_path: checkov-results.sarif
+
+      - name: Upload Checkov results
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: checkov-results.sarif
+
+  cost-estimation:
+    needs: detect-changes
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.detect-changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Infracost
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Generate Infracost breakdown
+        if: ${{ secrets.INFRACOST_API_KEY != '' }}
+        run: |
+          cd ${{ matrix.project }}/terraform
+          infracost breakdown --path . --format json --out-file /tmp/infracost.json || true
+
+      - name: Post Infracost comment
+        if: github.event_name == 'pull_request' && secrets.INFRACOST_API_KEY != ''
+        uses: infracost/actions/comment@v1
+        with:
+          path: /tmp/infracost.json
+          behavior: update
