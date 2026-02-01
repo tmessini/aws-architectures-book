@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Social Media Dashboard - Lambda Functions'
+
+Parameters:
+  Environment:
+    Type: String
+  ProjectName:
+    Type: String
+  MemorySize:
+    Type: Number
+    Default: 512
+  Timeout:
+    Type: Number
+    Default: 120
+  LambdaRoleArn:
+    Type: String
+  FirehoseStreamName:
+    Type: String
+  RawBucketName:
+    Type: String
+  ProcessedBucketName:
+    Type: String
+  AthenaDatabase:
+    Type: String
+  AthenaResultsBucketName:
+    Type: String
+
+Resources:
+  IngestionFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-ingestion'
+      Runtime: python3.12
+      Handler: src.handlers.ingestion_handler.handler
+      MemorySize: !Ref MemorySize
+      Timeout: !Ref Timeout
+      Role: !Ref LambdaRoleArn
+      TracingConfig:
+        Mode: Active
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          LOG_LEVEL: INFO
+          POWERTOOLS_SERVICE_NAME: !Ref ProjectName
+          FIREHOSE_STREAM_NAME: !Ref FirehoseStreamName
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: !Ref ProjectName
+
+  SentimentProcessorFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-sentiment-processor'
+      Runtime: python3.12
+      Handler: src.handlers.sentiment_processor.handler
+      MemorySize: !Ref MemorySize
+      Timeout: !Ref Timeout
+      Role: !Ref LambdaRoleArn
+      TracingConfig:
+        Mode: Active
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          LOG_LEVEL: INFO
+          POWERTOOLS_SERVICE_NAME: !Ref ProjectName
+          RAW_BUCKET: !Ref RawBucketName
+          PROCESSED_BUCKET: !Ref ProcessedBucketName
+          TARGET_LANGUAGE: en
+          COMPREHEND_LANGUAGE: en
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # S3 trigger permission for Sentiment Processor
+  SentimentProcessorS3Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SentimentProcessorFunction
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceArn: !Sub 'arn:aws:s3:::${RawBucketName}'
+
+  QueryFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-query'
+      Runtime: python3.12
+      Handler: src.handlers.query_handler.handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !Ref LambdaRoleArn
+      TracingConfig:
+        Mode: Active
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          LOG_LEVEL: INFO
+          POWERTOOLS_SERVICE_NAME: !Ref ProjectName
+          ATHENA_DATABASE: !Ref AthenaDatabase
+          ATHENA_RESULTS_BUCKET: !Ref AthenaResultsBucketName
+          PROCESSED_BUCKET: !Ref ProcessedBucketName
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: !Ref ProjectName
+
+Outputs:
+  IngestionFunctionArn:
+    Value: !GetAtt IngestionFunction.Arn
+  IngestionFunctionName:
+    Value: !Ref IngestionFunction
+  SentimentProcessorFunctionArn:
+    Value: !GetAtt SentimentProcessorFunction.Arn
+  SentimentProcessorFunctionName:
+    Value: !Ref SentimentProcessorFunction
+  QueryFunctionArn:
+    Value: !GetAtt QueryFunction.Arn
+  QueryFunctionName:
+    Value: !Ref QueryFunction

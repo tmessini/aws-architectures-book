@@ -36,6 +36,7 @@ This project is not officially supported by Amazon Web Services (AWS). It is a p
 | [healthcare-imaging-lake](./healthcare-imaging-lake) | HIPAA-Compliant Healthcare Imaging Data Lake | Python 3.12 | S3, KMS, Glue, Lake Formation, Athena, Lambda | [docs](./healthcare-imaging-lake/docs/BUSINESS_LOGIC.md) |
 | [secure-ml-transformation](./secure-ml-transformation) | Secure ML Data Transformation Pipeline | Python 3.12 | Glue ETL, DataBrew, VPC Endpoints, KMS, CloudWatch | [docs](./secure-ml-transformation/docs/BUSINESS_LOGIC.md) |
 | [ml-canary-deployment](./ml-canary-deployment) | ML Canary Deployment with Traffic Splitting | Python 3.12 | SageMaker, Lambda, API Gateway, DynamoDB, CloudWatch | [docs](./ml-canary-deployment/docs/BUSINESS_LOGIC.md) |
+| [social-media-dashboard](./social-media-dashboard) | NLP-Powered Social Media Sentiment Dashboard | Python 3.12 | Kinesis Firehose, Translate, Comprehend, Athena, QuickSight | [docs](./social-media-dashboard/docs/BUSINESS_LOGIC.md) |
 
 ---
 
@@ -47,7 +48,7 @@ Find projects by AWS service for quick navigation:
 
 | Service | Projects |
 |---------|----------|
-| **Lambda** | [serverless-api](./serverless-api), [document-processing](./document-processing), [multi-tenant-saas](./multi-tenant-saas), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [banking-transactions](./banking-transactions), [call-center-analytics](./call-center-analytics), [conversational-ai](./conversational-ai), [data-lake-analytics](./data-lake-analytics), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [healthcare-imaging-lake](./healthcare-imaging-lake), [secure-ml-transformation](./secure-ml-transformation), [ml-canary-deployment](./ml-canary-deployment) |
+| **Lambda** | [serverless-api](./serverless-api), [document-processing](./document-processing), [multi-tenant-saas](./multi-tenant-saas), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [banking-transactions](./banking-transactions), [call-center-analytics](./call-center-analytics), [conversational-ai](./conversational-ai), [data-lake-analytics](./data-lake-analytics), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [healthcare-imaging-lake](./healthcare-imaging-lake), [secure-ml-transformation](./secure-ml-transformation), [ml-canary-deployment](./ml-canary-deployment), [social-media-dashboard](./social-media-dashboard) |
 | **EMR (Spark)** | [emr-fraud-detection](./emr-fraud-detection) |
 | **Elastic Beanstalk** | [hybrid-enterprise-app](./hybrid-enterprise-app) |
 | **EC2 Auto Scaling** | [banking-transactions](./banking-transactions) |
@@ -60,6 +61,7 @@ Find projects by AWS service for quick navigation:
 | **SQS** | [serverless-api](./serverless-api), [banking-transactions](./banking-transactions) |
 | **SNS** | [serverless-api](./serverless-api), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [emr-fraud-detection](./emr-fraud-detection), [ml-canary-deployment](./ml-canary-deployment) |
 | **Kinesis Data Streams** | [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [emr-fraud-detection](./emr-fraud-detection) |
+| **Kinesis Data Firehose** | [social-media-dashboard](./social-media-dashboard) |
 | **EventBridge** | [serverless-api](./serverless-api), [fleet-tracking](./fleet-tracking), [secure-ml-transformation](./secure-ml-transformation), [ml-canary-deployment](./ml-canary-deployment) |
 | **Pinpoint** | [messaging-platform](./messaging-platform) |
 
@@ -68,7 +70,7 @@ Find projects by AWS service for quick navigation:
 | Service | Projects |
 |---------|----------|
 | **DynamoDB** | [serverless-api](./serverless-api), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [banking-transactions](./banking-transactions), [conversational-ai](./conversational-ai), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [ml-canary-deployment](./ml-canary-deployment) |
-| **S3** | [document-processing](./document-processing), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [call-center-analytics](./call-center-analytics), [data-lake-analytics](./data-lake-analytics), [hybrid-enterprise-app](./hybrid-enterprise-app), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [healthcare-imaging-lake](./healthcare-imaging-lake), [secure-ml-transformation](./secure-ml-transformation), [ml-canary-deployment](./ml-canary-deployment) |
+| **S3** | [document-processing](./document-processing), [fleet-tracking](./fleet-tracking), [messaging-platform](./messaging-platform), [call-center-analytics](./call-center-analytics), [data-lake-analytics](./data-lake-analytics), [hybrid-enterprise-app](./hybrid-enterprise-app), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [healthcare-imaging-lake](./healthcare-imaging-lake), [secure-ml-transformation](./secure-ml-transformation), [ml-canary-deployment](./ml-canary-deployment), [social-media-dashboard](./social-media-dashboard) |
 | **OpenSearch** | [call-center-analytics](./call-center-analytics), [genai-knowledge-assistant](./genai-knowledge-assistant) |
 
 ### AI/ML Services
@@ -79,7 +81,8 @@ Find projects by AWS service for quick navigation:
 | **Bedrock Knowledge Bases** | [genai-knowledge-assistant](./genai-knowledge-assistant) |
 | **Bedrock Agents** | [genai-knowledge-assistant](./genai-knowledge-assistant) |
 | **Bedrock Titan Embeddings** | [genai-knowledge-assistant](./genai-knowledge-assistant) |
-| **Comprehend** | [document-processing](./document-processing), [call-center-analytics](./call-center-analytics) |
+| **Comprehend** | [document-processing](./document-processing), [call-center-analytics](./call-center-analytics), [social-media-dashboard](./social-media-dashboard) |
+| **Translate** | [social-media-dashboard](./social-media-dashboard) |
 | **Lex V2** | [conversational-ai](./conversational-ai) |
 | **SageMaker** | [document-processing](./document-processing), [ml-canary-deployment](./ml-canary-deployment) |
 | **Textract** | [document-processing](./document-processing) |
@@ -91,8 +94,9 @@ Find projects by AWS service for quick navigation:
 | Service | Projects |
 |---------|----------|
 | **EMR (Spark MLlib)** | [emr-fraud-detection](./emr-fraud-detection) |
-| **Athena** | [data-lake-analytics](./data-lake-analytics), [healthcare-imaging-lake](./healthcare-imaging-lake) |
+| **Athena** | [data-lake-analytics](./data-lake-analytics), [healthcare-imaging-lake](./healthcare-imaging-lake), [social-media-dashboard](./social-media-dashboard) |
 | **Glue ETL** | [data-lake-analytics](./data-lake-analytics), [healthcare-imaging-lake](./healthcare-imaging-lake), [secure-ml-transformation](./secure-ml-transformation) |
+| **Glue Data Catalog** | [social-media-dashboard](./social-media-dashboard) |
 | **Glue DataBrew** | [secure-ml-transformation](./secure-ml-transformation) |
 | **Lake Formation** | [data-lake-analytics](./data-lake-analytics), [healthcare-imaging-lake](./healthcare-imaging-lake) |
 
@@ -110,7 +114,7 @@ Find projects by AWS service for quick navigation:
 
 | Service | Projects |
 |---------|----------|
-| **API Gateway** | [banking-transactions](./banking-transactions), [call-center-analytics](./call-center-analytics), [conversational-ai](./conversational-ai), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [ml-canary-deployment](./ml-canary-deployment) |
+| **API Gateway** | [banking-transactions](./banking-transactions), [call-center-analytics](./call-center-analytics), [conversational-ai](./conversational-ai), [emr-fraud-detection](./emr-fraud-detection), [genai-knowledge-assistant](./genai-knowledge-assistant), [ml-canary-deployment](./ml-canary-deployment), [social-media-dashboard](./social-media-dashboard) |
 | **VPC** | [multi-tenant-saas](./multi-tenant-saas), [emr-fraud-detection](./emr-fraud-detection), [secure-ml-transformation](./secure-ml-transformation) |
 | **VPN Gateway** | [hybrid-enterprise-app](./hybrid-enterprise-app) |
 
@@ -747,6 +751,48 @@ cd ml-canary-deployment
 
 ---
 
+## social-media-dashboard
+
+**NLP-Powered Social Media Sentiment Dashboard** - A near-real-time sentiment analysis pipeline for social media content across multiple platforms using Amazon Translate and Comprehend.
+
+### Use Case
+A marketing department wants to understand how their products are perceived across social media platforms (Twitter, Facebook, Instagram, LinkedIn, YouTube, Reddit, TikTok). Multilingual content is translated, sentiment is analyzed, and results are visualized in QuickSight dashboards for product launch planning.
+
+### Architecture Highlights
+- **Kinesis Data Firehose** DirectPut ingestion with Hive-partitioned S3 delivery
+- **Amazon Translate** auto-detect and translate 75+ languages to English
+- **Amazon Comprehend** sentiment classification (POSITIVE, NEGATIVE, NEUTRAL, MIXED)
+- **AWS Glue Data Catalog** schema metadata for enriched JSON data
+- **Amazon Athena** serverless SQL queries with cost controls
+- **Amazon QuickSight** interactive dashboards connected to Athena
+
+### Tech Stack
+- Python 3.12 with type hints
+- Pydantic for data validation
+- AWS Lambda Powertools (logging, tracing, metrics)
+- Terraform modular infrastructure (7 modules)
+- CloudFormation nested stacks (8 templates)
+- SAM template for rapid deployment
+
+### Key Features
+- **Multi-Platform Ingestion** - 7 social media platforms supported
+- **Multilingual** - Auto-detect and translate 75+ languages
+- **Batch Sentiment** - Up to 25 documents per Comprehend API call
+- **Hive Partitioning** - year/month/day/hour for efficient queries
+- **Named Queries** - Pre-built Athena queries for common dashboard needs
+- **Cost Controls** - Athena workgroup with 10GB scan limit
+
+### Quick Start
+```bash
+cd social-media-dashboard
+./scripts/build.sh
+./scripts/deploy.sh -e dev
+```
+
+[View full documentation](./social-media-dashboard/README.md) | [Business Logic](./social-media-dashboard/docs/BUSINESS_LOGIC.md)
+
+---
+
 ## Common Patterns
 
 All projects demonstrate:
@@ -785,7 +831,7 @@ All projects demonstrate:
 - Java 21 (Amazon Corretto recommended)
 - Maven 3.9+
 
-### document-processing / multi-tenant-saas / fleet-tracking / messaging-platform / banking-transactions / call-center-analytics / conversational-ai / data-lake-analytics / emr-fraud-detection / genai-knowledge-assistant / healthcare-imaging-lake / secure-ml-transformation / ml-canary-deployment (Python)
+### document-processing / multi-tenant-saas / fleet-tracking / messaging-platform / banking-transactions / call-center-analytics / conversational-ai / data-lake-analytics / emr-fraud-detection / genai-knowledge-assistant / healthcare-imaging-lake / secure-ml-transformation / ml-canary-deployment / social-media-dashboard (Python)
 - Python 3.12+
 - pip or uv for package management
 
@@ -846,6 +892,9 @@ Most projects use serverless, pay-per-use services. The hybrid-enterprise-app pr
 | Kinesis | None | $0.015/shard-hour |
 | Pinpoint | 100 SMS/month | $0.00645/SMS (US) |
 | Comprehend | None | $0.0001/unit (sentiment) |
+| Translate | None | $15/1M characters |
+| Kinesis Firehose | None | $0.029/GB ingested |
+| QuickSight | None | $9/user/month (Reader) |
 | OpenSearch | None | ~$0.036/hour (t3.small) |
 | OpenSearch Serverless | None | $0.24/OCU-hour (~$350/mo min) |
 | Bedrock Claude 3.5 | None | $3/1M input, $15/1M output tokens |
@@ -1006,15 +1055,27 @@ aws-prorotypes/
 │   ├── docs/                      # Business logic & cost simulation
 │   ├── scripts/                   # Build/deploy scripts
 │   └── README.md
-└── ml-canary-deployment/          # ML Canary Deployment with Traffic Splitting
+├── ml-canary-deployment/          # ML Canary Deployment with Traffic Splitting
+│   ├── src/                       # Python Lambda source
+│   │   ├── common/                # Config, models, exceptions, clients
+│   │   ├── handlers/              # API, deployment, monitoring, rollback
+│   │   └── services/              # Inference, deployment, traffic, monitoring
+│   ├── sagemaker/                 # SageMaker training code
+│   │   └── training/              # Train, inference, preprocessing
+│   ├── terraform/                 # Terraform infrastructure (7 modules)
+│   ├── cloudformation/            # CloudFormation nested stacks (7 templates)
+│   ├── sam/                       # SAM template and config
+│   ├── tests/                     # Unit and integration tests
+│   ├── docs/                      # Business logic & cost simulation
+│   ├── scripts/                   # Build/deploy scripts
+│   └── README.md
+└── social-media-dashboard/        # NLP-Powered Social Media Sentiment Dashboard
     ├── src/                       # Python Lambda source
     │   ├── common/                # Config, models, exceptions, clients
-    │   ├── handlers/              # API, deployment, monitoring, rollback
-    │   └── services/              # Inference, deployment, traffic, monitoring
-    ├── sagemaker/                 # SageMaker training code
-    │   └── training/              # Train, inference, preprocessing
+    │   ├── handlers/              # Ingestion, sentiment processor, query
+    │   └── services/              # Firehose, Translate, Comprehend, S3, Athena
     ├── terraform/                 # Terraform infrastructure (7 modules)
-    ├── cloudformation/            # CloudFormation nested stacks (7 templates)
+    ├── cloudformation/            # CloudFormation nested stacks (8 templates)
     ├── sam/                       # SAM template and config
     ├── tests/                     # Unit and integration tests
     ├── docs/                      # Business logic & cost simulation

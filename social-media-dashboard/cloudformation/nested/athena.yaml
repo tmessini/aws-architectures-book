@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Social Media Dashboard - Amazon Athena'
+
+Parameters:
+  Environment:
+    Type: String
+  ProjectName:
+    Type: String
+  AthenaResultsBucketName:
+    Type: String
+  DatabaseName:
+    Type: String
+
+Resources:
+  AthenaWorkgroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub '${ProjectName}-${Environment}'
+      Description: Workgroup for social media sentiment queries
+      State: ENABLED
+      WorkGroupConfiguration:
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${AthenaResultsBucketName}/query-results/'
+          EncryptionConfiguration:
+            EncryptionOption: SSE_S3
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+        BytesScannedCutoffPerQuery: 10737418240  # 10 GB
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # Named query: Sentiment Summary
+  SentimentSummaryQuery:
+    Type: AWS::Athena::NamedQuery
+    Properties:
+      Database: !Ref DatabaseName
+      Description: Overall sentiment distribution
+      Name: !Sub '${ProjectName}-sentiment-summary'
+      WorkGroup: !Ref AthenaWorkgroup
+      QueryString: |
+        SELECT
+            sentiment,
+            COUNT(*) as count,
+            ROUND(AVG(positive_score), 4) as avg_positive,
+            ROUND(AVG(negative_score), 4) as avg_negative,
+            SUM(engagement_count) as total_engagement
+        FROM sentiment_results
+        WHERE timestamp >= date_add('day', -30, current_date)
+        GROUP BY sentiment
+        ORDER BY count DESC;
+
+  # Named query: Sentiment by Platform
+  SentimentByPlatformQuery:
+    Type: AWS::Athena::NamedQuery
+    Properties:
+      Database: !Ref DatabaseName
+      Description: Sentiment breakdown by social media platform
+      Name: !Sub '${ProjectName}-sentiment-by-platform'
+      WorkGroup: !Ref AthenaWorkgroup
+      QueryString: |
+        SELECT
+            platform,
+            sentiment,
+            COUNT(*) as count,
+            SUM(engagement_count) as total_engagement
+        FROM sentiment_results
+        WHERE timestamp >= date_add('day', -30, current_date)
+        GROUP BY platform, sentiment
+        ORDER BY platform, count DESC;
+
+Outputs:
+  WorkgroupName:
+    Value: !Ref AthenaWorkgroup

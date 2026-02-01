@@ -1,0 +1,233 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Social Media Dashboard - NLP-Powered Sentiment Analysis - Main Stack'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment name
+
+  ProjectName:
+    Type: String
+    Default: social-media-dashboard
+    Description: Project name prefix
+
+  LambdaMemorySize:
+    Type: Number
+    Default: 512
+    AllowedValues:
+      - 256
+      - 512
+      - 1024
+      - 2048
+    Description: Lambda function memory size
+
+  LambdaTimeout:
+    Type: Number
+    Default: 120
+    MinValue: 30
+    MaxValue: 900
+    Description: Lambda function timeout in seconds
+
+  FirehoseBufferInterval:
+    Type: Number
+    Default: 60
+    MinValue: 60
+    MaxValue: 900
+    Description: Firehose buffer interval in seconds
+
+  FirehoseBufferSize:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 128
+    Description: Firehose buffer size in MB
+
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email for CloudWatch alarms
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: General Configuration
+        Parameters:
+          - Environment
+          - ProjectName
+      - Label:
+          default: Lambda Configuration
+        Parameters:
+          - LambdaMemorySize
+          - LambdaTimeout
+      - Label:
+          default: Firehose Configuration
+        Parameters:
+          - FirehoseBufferInterval
+          - FirehoseBufferSize
+      - Label:
+          default: Monitoring
+        Parameters:
+          - AlarmEmail
+
+Resources:
+  # S3 Buckets
+  S3Stack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: ./nested/s3.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # IAM Roles
+  IAMStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - S3Stack
+    Properties:
+      TemplateURL: ./nested/iam.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        RawBucketArn: !GetAtt S3Stack.Outputs.RawBucketArn
+        ProcessedBucketArn: !GetAtt S3Stack.Outputs.ProcessedBucketArn
+        AthenaResultsBucketArn: !GetAtt S3Stack.Outputs.AthenaResultsBucketArn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Kinesis Data Firehose
+  FirehoseStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - S3Stack
+      - IAMStack
+    Properties:
+      TemplateURL: ./nested/kinesis-firehose.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        RawBucketArn: !GetAtt S3Stack.Outputs.RawBucketArn
+        FirehoseRoleArn: !GetAtt IAMStack.Outputs.FirehoseRoleArn
+        BufferInterval: !Ref FirehoseBufferInterval
+        BufferSize: !Ref FirehoseBufferSize
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Lambda Functions
+  LambdaStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - S3Stack
+      - IAMStack
+      - FirehoseStack
+    Properties:
+      TemplateURL: ./nested/lambda.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        MemorySize: !Ref LambdaMemorySize
+        Timeout: !Ref LambdaTimeout
+        LambdaRoleArn: !GetAtt IAMStack.Outputs.LambdaRoleArn
+        FirehoseStreamName: !GetAtt FirehoseStack.Outputs.FirehoseStreamName
+        RawBucketName: !GetAtt S3Stack.Outputs.RawBucketName
+        ProcessedBucketName: !GetAtt S3Stack.Outputs.ProcessedBucketName
+        AthenaDatabase: !GetAtt GlueStack.Outputs.DatabaseName
+        AthenaResultsBucketName: !GetAtt S3Stack.Outputs.AthenaResultsBucketName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Glue Data Catalog
+  GlueStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - S3Stack
+    Properties:
+      TemplateURL: ./nested/glue.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        ProcessedBucketName: !GetAtt S3Stack.Outputs.ProcessedBucketName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Athena
+  AthenaStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - S3Stack
+      - GlueStack
+    Properties:
+      TemplateURL: ./nested/athena.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        AthenaResultsBucketName: !GetAtt S3Stack.Outputs.AthenaResultsBucketName
+        DatabaseName: !GetAtt GlueStack.Outputs.DatabaseName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+  # CloudWatch Monitoring
+  CloudWatchStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn:
+      - LambdaStack
+      - FirehoseStack
+    Properties:
+      TemplateURL: ./nested/cloudwatch.yaml
+      Parameters:
+        Environment: !Ref Environment
+        ProjectName: !Ref ProjectName
+        FirehoseStreamName: !GetAtt FirehoseStack.Outputs.FirehoseStreamName
+        AlarmEmail: !Ref AlarmEmail
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  FirehoseStreamName:
+    Description: Kinesis Firehose delivery stream name
+    Value: !GetAtt FirehoseStack.Outputs.FirehoseStreamName
+
+  RawBucketName:
+    Description: S3 bucket for raw social media data
+    Value: !GetAtt S3Stack.Outputs.RawBucketName
+
+  ProcessedBucketName:
+    Description: S3 bucket for enriched sentiment data
+    Value: !GetAtt S3Stack.Outputs.ProcessedBucketName
+
+  AthenaResultsBucketName:
+    Description: S3 bucket for Athena query results
+    Value: !GetAtt S3Stack.Outputs.AthenaResultsBucketName
+
+  GlueDatabaseName:
+    Description: Glue Data Catalog database name
+    Value: !GetAtt GlueStack.Outputs.DatabaseName

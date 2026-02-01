@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Social Media Dashboard - AWS Glue Data Catalog'
+
+Parameters:
+  Environment:
+    Type: String
+  ProjectName:
+    Type: String
+  ProcessedBucketName:
+    Type: String
+
+Resources:
+  SentimentDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Sub '${ProjectName}_${Environment}_db'
+        Description: Social media sentiment analysis data catalog
+
+  SentimentResultsTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref SentimentDatabase
+      TableInput:
+        Name: sentiment_results
+        Description: Enriched social media posts with sentiment analysis
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: json
+          compressionType: none
+        StorageDescriptor:
+          Location: !Sub 's3://${ProcessedBucketName}/sentiment-results/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+          Columns:
+            - Name: post_id
+              Type: string
+            - Name: platform
+              Type: string
+            - Name: original_content
+              Type: string
+            - Name: translated_content
+              Type: string
+            - Name: source_language
+              Type: string
+            - Name: sentiment
+              Type: string
+            - Name: positive_score
+              Type: double
+            - Name: negative_score
+              Type: double
+            - Name: neutral_score
+              Type: double
+            - Name: mixed_score
+              Type: double
+            - Name: timestamp
+              Type: string
+            - Name: product_line
+              Type: string
+            - Name: hashtags
+              Type: string
+            - Name: engagement_count
+              Type: int
+            - Name: processed_at
+              Type: string
+        PartitionKeys:
+          - Name: year
+            Type: string
+          - Name: month
+            Type: string
+          - Name: day
+            Type: string
+          - Name: hour
+            Type: string
+
+Outputs:
+  DatabaseName:
+    Value: !Ref SentimentDatabase
+  TableName:
+    Value: !Ref SentimentResultsTable

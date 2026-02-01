@@ -1,0 +1,359 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 'Social Media Dashboard - NLP-Powered Sentiment Analysis with Kinesis Firehose, Translate, Comprehend, Athena, and QuickSight'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment name
+
+  ProjectName:
+    Type: String
+    Default: social-media-dashboard
+    Description: Project name prefix
+
+  FirehoseBufferInterval:
+    Type: Number
+    Default: 60
+    MinValue: 60
+    MaxValue: 900
+    Description: Firehose buffer interval in seconds
+
+  FirehoseBufferSize:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 128
+    Description: Firehose buffer size in MB
+
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Email for CloudWatch alarms
+
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 120
+    MemorySize: 512
+    Tracing: Active
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        LOG_LEVEL: INFO
+        POWERTOOLS_SERVICE_NAME: !Ref ProjectName
+    Tags:
+      Environment: !Ref Environment
+      Project: !Ref ProjectName
+
+Resources:
+  # ============================================================================
+  # S3 BUCKETS
+  # ============================================================================
+  RawBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-raw-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: TransitionToIA
+            Status: Enabled
+            Transitions:
+              - StorageClass: STANDARD_IA
+                TransitionInDays: 30
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  ProcessedBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-processed-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  AthenaResultsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${ProjectName}-${Environment}-athena-results-${AWS::AccountId}'
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireResults
+            Status: Enabled
+            ExpirationInDays: 7
+
+  # ============================================================================
+  # KINESIS DATA FIREHOSE
+  # ============================================================================
+  FirehoseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: firehose.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: S3Access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                  - s3:AbortMultipartUpload
+                  - s3:GetBucketLocation
+                Resource:
+                  - !GetAtt RawBucket.Arn
+                  - !Sub '${RawBucket.Arn}/*'
+
+  SocialMediaFirehose:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      DeliveryStreamName: !Sub '${ProjectName}-${Environment}-firehose'
+      DeliveryStreamType: DirectPut
+      S3DestinationConfiguration:
+        BucketARN: !GetAtt RawBucket.Arn
+        RoleARN: !GetAtt FirehoseRole.Arn
+        Prefix: !Sub 'raw/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/hour=!{timestamp:HH}/'
+        ErrorOutputPrefix: !Sub 'errors/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/!{firehose:error-output-type}/'
+        BufferingHints:
+          IntervalInSeconds: !Ref FirehoseBufferInterval
+          SizeInMBs: !Ref FirehoseBufferSize
+
+  # ============================================================================
+  # LAMBDA FUNCTIONS
+  # ============================================================================
+  IngestionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-ingestion'
+      Handler: src.handlers.ingestion_handler.handler
+      Description: Ingests social media posts into Kinesis Firehose
+      Environment:
+        Variables:
+          FIREHOSE_STREAM_NAME: !Ref SocialMediaFirehose
+      Policies:
+        - FirehoseCrudPolicy:
+            DeliveryStreamName: !Ref SocialMediaFirehose
+      Events:
+        IngestApi:
+          Type: Api
+          Properties:
+            Path: /ingest
+            Method: POST
+
+  SentimentProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-sentiment-processor'
+      Handler: src.handlers.sentiment_processor.handler
+      Description: Translates and analyzes sentiment of social media posts
+      Timeout: 300
+      MemorySize: 1024
+      Environment:
+        Variables:
+          RAW_BUCKET: !Ref RawBucket
+          PROCESSED_BUCKET: !Ref ProcessedBucket
+          TARGET_LANGUAGE: en
+          COMPREHEND_LANGUAGE: en
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref RawBucket
+        - S3CrudPolicy:
+            BucketName: !Ref ProcessedBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - translate:TranslateText
+                - comprehend:DetectSentiment
+                - comprehend:BatchDetectSentiment
+              Resource: '*'
+      Events:
+        S3Trigger:
+          Type: S3
+          Properties:
+            Bucket: !Ref RawBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: raw/
+
+  QueryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${ProjectName}-${Environment}-query'
+      Handler: src.handlers.query_handler.handler
+      Description: Queries sentiment data via Athena for dashboards
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          ATHENA_DATABASE: !Ref SentimentDatabase
+          ATHENA_RESULTS_BUCKET: !Ref AthenaResultsBucket
+          PROCESSED_BUCKET: !Ref ProcessedBucket
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ProcessedBucket
+        - S3CrudPolicy:
+            BucketName: !Ref AthenaResultsBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - athena:StartQueryExecution
+                - athena:GetQueryExecution
+                - athena:GetQueryResults
+              Resource: !Sub 'arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/*'
+            - Effect: Allow
+              Action:
+                - glue:GetTable
+                - glue:GetDatabase
+                - glue:GetPartitions
+              Resource:
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/*'
+                - !Sub 'arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/*'
+      Events:
+        QueryApi:
+          Type: Api
+          Properties:
+            Path: /query
+            Method: GET
+
+  # ============================================================================
+  # GLUE DATA CATALOG
+  # ============================================================================
+  SentimentDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Sub '${ProjectName}_${Environment}_db'
+        Description: Social media sentiment data catalog
+
+  SentimentResultsTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref SentimentDatabase
+      TableInput:
+        Name: sentiment_results
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: json
+        StorageDescriptor:
+          Location: !Sub 's3://${ProcessedBucket}/sentiment-results/'
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+          Columns:
+            - Name: post_id
+              Type: string
+            - Name: platform
+              Type: string
+            - Name: original_content
+              Type: string
+            - Name: translated_content
+              Type: string
+            - Name: source_language
+              Type: string
+            - Name: sentiment
+              Type: string
+            - Name: positive_score
+              Type: double
+            - Name: negative_score
+              Type: double
+            - Name: neutral_score
+              Type: double
+            - Name: mixed_score
+              Type: double
+            - Name: timestamp
+              Type: string
+            - Name: product_line
+              Type: string
+            - Name: hashtags
+              Type: string
+            - Name: engagement_count
+              Type: int
+            - Name: processed_at
+              Type: string
+        PartitionKeys:
+          - Name: year
+            Type: string
+          - Name: month
+            Type: string
+          - Name: day
+            Type: string
+          - Name: hour
+            Type: string
+
+  # ============================================================================
+  # ATHENA WORKGROUP
+  # ============================================================================
+  AthenaWorkgroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub '${ProjectName}-${Environment}'
+      State: ENABLED
+      WorkGroupConfiguration:
+        ResultConfiguration:
+          OutputLocation: !Sub 's3://${AthenaResultsBucket}/query-results/'
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: true
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod'
+
+  FirehoseStreamName:
+    Description: Kinesis Firehose delivery stream name
+    Value: !Ref SocialMediaFirehose
+
+  RawBucketName:
+    Description: S3 bucket for raw social media data
+    Value: !Ref RawBucket
+
+  ProcessedBucketName:
+    Description: S3 bucket for enriched sentiment data
+    Value: !Ref ProcessedBucket
+
+  AthenaResultsBucketName:
+    Description: S3 bucket for Athena query results
+    Value: !Ref AthenaResultsBucket
+
+  GlueDatabaseName:
+    Description: Glue Data Catalog database
+    Value: !Ref SentimentDatabase
+
+  AthenaWorkgroupName:
+    Description: Athena workgroup
+    Value: !Ref AthenaWorkgroup
