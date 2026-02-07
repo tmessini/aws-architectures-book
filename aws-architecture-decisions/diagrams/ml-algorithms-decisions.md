@@ -157,8 +157,8 @@ flowchart TD
     Q1 -->|Collaborative filtering| FM
     Q1 -->|Content-based| BLAZING[BlazingText<br/>Word2Vec mode]
 
-    KNN --> KNN_USE["Similar items"<br/>"Customers also viewed"]
-    FM --> FM_USE["Personalized recs"<br/>"For you" sections]
+    KNN --> KNN_USE[Similar items<br/>Customers also viewed]
+    FM --> FM_USE[Personalized recs<br/>For you sections]
 
     FM --> Q2{Data sparsity?}
     Q2 -->|High| FM_SPARSE[FM handles sparse<br/>matrices well]
