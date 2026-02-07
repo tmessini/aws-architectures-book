@@ -223,6 +223,16 @@ flowchart TD
 
 ## Related Decisions
 
+### Detailed ML Decision Documents
+
+- [ML Algorithms Decisions](./ml-algorithms-decisions.md) - Algorithm selection by problem type
+- [SageMaker Training Decisions](./sagemaker-training-decisions.md) - Training configuration and HPO
+- [SageMaker Deployment Decisions](./sagemaker-deployment-decisions.md) - Endpoint patterns and scaling
+- [ML Data Engineering Decisions](./ml-data-engineering-decisions.md) - Streaming, Glue, Feature Store
+- [ML Evaluation & Security Decisions](./ml-evaluation-security-decisions.md) - Metrics and VPC security
+
+### Other Architecture Decisions
+
 - [Analytics Decisions](./analytics-decisions.md) - Data preparation
 - [Compute Decisions](./compute-decisions.md) - Training compute
 - [Storage Decisions](./storage-decisions.md) - ML data storage
