@@ -24,7 +24,7 @@ flowchart TD
     classDef endpoint fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -57,7 +57,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
     classDef example fill:#FFFACD,stroke:#DAA520,stroke-width:1px,color:#000000
 
     class Start start
@@ -91,7 +91,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -123,7 +123,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
     classDef recommend fill:#98FB98,stroke:#228B22,stroke-width:3px,color:#000000
 
     class Start start
@@ -155,7 +155,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,APPROVAL question
@@ -410,6 +410,116 @@ flowchart TD
     class PENDING,APPROVED,REJECTED status
     class REVIEW question
 ```
+
+---
+
+# Advanced Deployment Patterns
+
+## Inference Optimization
+
+| Technique | Use Case |
+|-----------|----------|
+| SageMaker Neo | Compile model for target platform (reduces latency) |
+| Inference Pipeline | Preprocessing + inference in sequence |
+| Spark ML Serving | Reuse training transforms in inference |
+| Lambda serialization | IoT inference request serialization |
+
+### Inference Pipeline Configuration
+
+```python
+# Multiple containers in sequence
+create_model(
+    Containers=[
+        {"Image": "sklearn-container"},  # Preprocessing
+        {"Image": "xgboost-container"}   # Inference
+    ]
+)
+# Note: Use Containers parameter, NOT PrimaryContainer
+```
+
+## Testing Strategies
+
+| Strategy | Use Case | User Impact |
+|----------|----------|-------------|
+| A/B Testing | Compare models in production | Yes (split traffic) |
+| Shadow Testing | Validate without user impact | No |
+| Online Testing | Live production data | Yes |
+| Offline Testing | Historical/test data | No |
+
+### Shadow Testing Details
+
+- Deploy new model as shadow variant
+- Route 100% traffic to BOTH models
+- Only current model's responses returned to users
+- Log both responses for offline comparison
+- Catches config errors before user impact
+
+## Scaling Strategies
+
+| Traffic Pattern | Recommendation |
+|-----------------|----------------|
+| Consistent, predictable | Standard endpoint + fixed instances |
+| Variable spikes | Production Variant + autoscaling |
+| Sporadic/unpredictable | Serverless inference |
+| Batch (daily/hourly) | Batch Transform |
+| 500+ models, moderate traffic | Multi-model endpoint |
+
+### Elastic Inference
+
+- Attach fractional GPU to CPU instances
+- Cost optimization for GPU inference
+- NOT for traffic splitting (use Production Variants)
+
+## Monitoring & Debugging
+
+| Need | Solution |
+|------|----------|
+| Track training experiments | SageMaker Experiments (log_parameter, log_metric) |
+| Model performance degradation | SageMaker Model Monitor |
+| Data drift detection | Model Monitor |
+| Bias drift detection | Model Monitor |
+| Visualize metrics | CloudWatch Dashboard |
+
+## Multi-Account Governance
+
+### Central Model Registry Pattern
+
+```
+Central Account:
+├── Model Registry (model groups)
+├── AWS RAM (share model packages)
+├── EventBridge (cross-account tracking)
+└── Automatic lineage tracking + audit trails
+
+Spoke Accounts:
+├── Access shared model groups via RAM
+├── Deploy models to local endpoints
+└── EventBridge events for tracking
+```
+
+### Model Lifecycle Stages
+
+```
+Pending -> Approved -> Production
+```
+
+## Deployment Decision Matrix
+
+| Scenario | Solution |
+|----------|----------|
+| Compare models (with users) | Production Variants (A/B test) |
+| Test without user impact | Shadow Testing |
+| Offline validation | Alpha endpoints + test data |
+| Performance benchmarking | Load testing + CloudWatch |
+
+## Cost Optimization
+
+| Strategy | Solution |
+|----------|----------|
+| Many small models | Multi-model endpoint |
+| Periodic batch | Batch Transform (no endpoint) |
+| Variable traffic | Autoscaling + Serverless |
+| GPU inference on budget | Elastic Inference |
 
 ## Related Decisions
 

@@ -27,7 +27,7 @@ flowchart TD
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -58,7 +58,7 @@ flowchart TD
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -89,7 +89,7 @@ flowchart TD
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -123,7 +123,7 @@ flowchart TD
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,ACTIONS question
@@ -153,7 +153,7 @@ flowchart TD
     %% Styling
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -180,7 +180,7 @@ flowchart TD
     classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -412,6 +412,151 @@ flowchart TD
     class DEVICES device
     class CORE,S3,ANALYTICS,KINESIS,SAGEMAKER,MODEL,GREENGRASS service
     class RULES question
+```
+
+---
+
+# Advanced Streaming & IoT Patterns
+
+## IoT Data Processing Paths
+
+| Requirement | Architecture |
+|-------------|--------------|
+| ML at edge (field devices) | SageMaker (train) -> IoT Greengrass (deploy) |
+| Enrichment + analytics | IoT Core -> IoT Analytics (enrich) -> S3 -> SageMaker |
+| Simple transform + storage | IoT Core -> Kinesis Firehose -> S3 |
+| Real-time anomaly detection | IoT Core -> Kinesis Streams -> Kinesis Analytics (RCF) -> Alerts |
+| Legacy mainframe + IoT | Storage Gateway (File/NFS) + Kinesis Firehose -> Lambda enrich |
+| Encrypted IoT (healthcare) | Kinesis Data Streams -> KMS encrypt -> S3 |
+| IoT for ML inference | IoT Core -> Firehose -> Lambda (serialize) -> SageMaker endpoint |
+
+## Feature Store Streaming Sources
+
+| Source | Supported | Notes |
+|--------|-----------|-------|
+| Apache Kafka | Yes | PutRecord API |
+| Kinesis Data Analytics + Lambda | Yes | Lambda calls PutRecord |
+| Apache Spark Streaming | No | NOT supported |
+| Apache Spark ML Serving | No | NOT supported |
+| Apache Flink | No | NOT directly supported |
+
+## Streaming Service Selection
+
+| Need | Service |
+|------|---------|
+| Simple S3/Redshift delivery | Kinesis Data Firehose |
+| Custom processing with consumers | Kinesis Data Streams |
+| Replay capability | Kinesis Data Streams |
+| Real-time analytics (SQL, windowing) | Kinesis Data Analytics (Flink) |
+| Stream enrichment | Kinesis Data Analytics |
+| Anomaly detection (RCF) | Kinesis Data Analytics |
+| Kafka ecosystem | Amazon MSK |
+
+## File Format Optimization
+
+| Issue | Solution |
+|-------|----------|
+| Small files problem in S3 | Firehose + Parquet + Snappy |
+| Columnar format for analytics | Firehose -> Parquet (not CSV/JSON) |
+| Need compression | Firehose -> Lambda (GZIP) -> S3 |
+
+---
+
+# Advanced Data Lake & ETL
+
+## Lake Formation Pipeline
+
+```
+Lake Formation Complete Pipeline:
+1. Collect from disparate sources (APIs, databases, files)
+2. Catalog with Glue Data Catalog
+3. Transform and classify data
+4. Load into S3 data lake
+5. Governance and access control
+```
+
+## ETL Pipeline Patterns
+
+| Scenario | Solution |
+|----------|----------|
+| One-time migration | AWS DMS |
+| Scheduled ETL | Glue ETL jobs |
+| Continuous replication | DMS with CDC |
+| SQL Server to S3 | Data Pipeline -> S3 -> SageMaker |
+| Merge multiple databases | Glue Crawler -> Glue ETL -> S3 |
+
+## Glue FindMatches Labeling Requirements
+
+**CRITICAL:** UTF-8 without BOM encoding
+- CSV format
+- First two columns: id, label_id
+- Remaining columns: match data schema
+
+## Query Performance Optimization
+
+### Best File Formats for Athena
+
+| Format | Recommendation |
+|--------|----------------|
+| Parquet | BEST - columnar, compression, partitioning |
+| ORC | Good - columnar |
+| CSV/TSV | Avoid - row-based, reads entire row |
+| JSON | Avoid - nested structure, slow |
+| LZO | Avoid - no columnar, no partitioning |
+
+### Partitioning Strategy
+
+Partition by common query filters:
+- Date/time (year/month/day)
+- Region/location
+- Category/type
+
+### File Size Optimization
+
+- Optimal: 128 MB - 1 GB per file
+- Too small: overhead, slow queries
+- Too large: reduced parallelism
+
+## Automation & Orchestration
+
+| Pattern | Solution |
+|---------|----------|
+| Automated ETL on schedule | Glue Triggers (event or scheduled) |
+| Complex workflows | Step Functions |
+| S3 upload -> Glue job | Lambda (S3 trigger) -> Glue Crawler -> CloudWatch -> Glue ETL |
+
+## Data Lake Best Practices
+
+```
+Storage Layer:
+├─ S3 (most cost-effective)
+├─ Partition by date/region
+└─ Lifecycle: Standard -> IA -> Glacier
+
+Catalog Layer:
+├─ Glue Data Catalog (central metadata)
+├─ Glue Crawlers (auto schema discovery)
+└─ Lake Formation (governance)
+
+Processing Layer:
+├─ Glue ETL (serverless Spark)
+├─ Athena (serverless SQL)
+└─ EMR (complex transformations)
+
+Consumption Layer:
+├─ SageMaker (ML training)
+├─ QuickSight (visualization)
+└─ Redshift Spectrum (analytics)
+```
+
+## Streaming Quick Rules
+
+```
+IF IoT to cloud -> THEN IoT Core
+IF IoT at edge -> THEN IoT Greengrass
+IF simple S3 delivery -> THEN Kinesis Firehose
+IF real-time analytics -> THEN Kinesis Analytics (Flink)
+IF third-party HTTP endpoint -> THEN Firehose + Lambda
 ```
 
 ## Related Decisions

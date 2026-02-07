@@ -26,6 +26,11 @@ A collection of decision diagrams to help architects make informed choices when 
 | [Containers](#containers) | [containers-decisions.md](./diagrams/containers-decisions.md) | ECS vs EKS, Fargate, IRSA |
 | [High Availability](#high-availability) | [high-availability-decisions.md](./diagrams/high-availability-decisions.md) | DR patterns, Multi-AZ, Aurora endpoints |
 | [AI & ML](#ai--ml) | [ai-ml-decisions.md](./diagrams/ai-ml-decisions.md) | Comprehend, Textract, Rekognition, Bedrock |
+| [ML Algorithms](#ai--ml) | [ml-algorithms-decisions.md](./diagrams/ml-algorithms-decisions.md) | NLP, Computer Vision, Time Series, Anomaly Detection |
+| [SageMaker Training](#ai--ml) | [sagemaker-training-decisions.md](./diagrams/sagemaker-training-decisions.md) | HPO, Warm Pools, Pipe Mode, Feature Engineering |
+| [SageMaker Deployment](#ai--ml) | [sagemaker-deployment-decisions.md](./diagrams/sagemaker-deployment-decisions.md) | A/B Testing, Multi-Model, Auto Scaling |
+| [ML Data Engineering](#ai--ml) | [ml-data-engineering-decisions.md](./diagrams/ml-data-engineering-decisions.md) | Kinesis, Glue, Feature Store, IoT |
+| [ML Evaluation & Security](#ai--ml) | [ml-evaluation-security-decisions.md](./diagrams/ml-evaluation-security-decisions.md) | Metrics, VPC, Encryption |
 
 ---
 
@@ -215,6 +220,18 @@ Use these to quickly eliminate wrong choices:
 | Custom ML | SageMaker |
 
 [View full diagram →](./diagrams/ai-ml-decisions.md)
+
+#### Detailed ML Decision Documents
+
+For comprehensive ML architecture decisions covering 196+ rules from AWS ML Specialty:
+
+| Document | Scope | Key Topics |
+|----------|-------|------------|
+| [ML Algorithms](./diagrams/ml-algorithms-decisions.md) | Algorithm selection by problem type | NLP, Computer Vision, Time Series, Anomaly Detection, Recommendations |
+| [SageMaker Training](./diagrams/sagemaker-training-decisions.md) | Training configuration and HPO | Bayesian vs Random, Warm Pools, Pipe Mode, Feature Engineering |
+| [SageMaker Deployment](./diagrams/sagemaker-deployment-decisions.md) | Endpoint patterns and scaling | A/B Testing, Multi-Model, Auto Scaling, Shadow Testing |
+| [ML Data Engineering](./diagrams/ml-data-engineering-decisions.md) | Data pipelines for ML | Kinesis, Glue, Feature Store, IoT, Lake House |
+| [ML Evaluation & Security](./diagrams/ml-evaluation-security-decisions.md) | Metrics and security | F1/MAE, TimeSeriesSplit, VPC Isolation, KMS Encryption |
 
 ---
 

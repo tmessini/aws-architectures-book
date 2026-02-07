@@ -27,7 +27,7 @@ flowchart TD
     %% Styling
     classDef metric fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3,Q4 question
@@ -56,7 +56,7 @@ flowchart TD
     classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -92,7 +92,7 @@ flowchart TD
     classDef technique fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,NN_OPTS,TREE_OPTS,LINEAR_OPTS question
@@ -124,7 +124,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -153,7 +153,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -187,7 +187,7 @@ flowchart TD
     classDef task fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef workforce fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -446,6 +446,155 @@ labeling_job = {
 | IAM enforcement | Null Condition policies |
 | Inter-container encryption | EnableInterContainerTrafficEncryption |
 | Audit logging | CloudTrail + CloudWatch |
+
+---
+
+# Advanced Security & Compliance
+
+## Network Isolation Patterns
+
+| Requirement | Solution | Notes |
+|-------------|----------|-------|
+| No internet access | VPC Interface Endpoint | Traffic stays in AWS network |
+| Training data cannot traverse internet | Network Isolation + VPC Endpoints | Enable on training job |
+| Restrict S3 to VPC only | VPC Endpoint + Bucket Policy | DENY statement with sourceVpce |
+| Force corporate proxy | SageMaker Studio VPC Only + SAML + PrincipalTags | Full VPC routing |
+
+### VPC Endpoint Configuration
+
+```python
+estimator = Estimator(
+    ...
+    enable_network_isolation=True,
+    subnets=['subnet-xxx'],
+    security_group_ids=['sg-xxx']
+)
+# Configure VPC endpoints for S3, KMS, SageMaker API
+```
+
+## Disaster Recovery
+
+| RPO/RTO | Solution |
+|---------|----------|
+| RPO 1 hour | AWS Backup (hourly snapshots) |
+| RTO 4 hours | Step Functions (orchestrate recovery) |
+| Regional failure | Cross-Region Replication |
+| Infrastructure | CloudFormation StackSets |
+| Multi-AZ training | Multi-AZ training + S3 checkpoints |
+
+### DR Architecture
+
+```
+AWS Backup:          Hourly snapshots (meets 1hr RPO)
+Cross-Region Repl:   Regional failure protection
+CloudFormation:      Consistent infrastructure deployment
+Step Functions:      Orchestrate recovery workflows (meets 4hr RTO)
+```
+
+## Access Control Patterns
+
+### Multi-Account Model Sharing
+
+```
+Central Account:
+├── Model Registry (model groups)
+├── AWS RAM (share model packages)
+├── EventBridge (cross-account tracking)
+└── Automatic lineage + audit trails
+
+Spoke Accounts:
+├── Access shared model groups via RAM
+├── Deploy to local endpoints
+└── EventBridge events for tracking
+```
+
+### Fine-Grained IAM Conditions
+
+| Condition Key | Purpose |
+|---------------|---------|
+| sagemaker:VolumeKmsKey | Enforce volume encryption |
+| sagemaker:OutputKmsKey | Enforce output encryption |
+| sagemaker:InstanceTypes | Restrict instance types |
+| sagemaker:NetworkIsolation | Require network isolation |
+
+### Least Privilege Example
+
+```
+Data Scientist Role:
+├── Read S3 (training data only)
+├── Write S3 (model artifacts only)
+├── SageMaker actions (training, experiments)
+└── Deny: production deployments (separate role)
+```
+
+## Compliance Requirements
+
+### HIPAA
+
+| Requirement | Implementation |
+|-------------|----------------|
+| Encryption at rest | KMS |
+| Encryption in transit | TLS |
+| Network isolation | VPC-only mode |
+| Audit logging | CloudTrail |
+| BAA | Required with AWS |
+
+### PCI DSS
+
+| Additional Requirement | Implementation |
+|------------------------|----------------|
+| Segmentation | Separate VPCs |
+| Strong access control | MFA |
+| Security assessments | Regular testing |
+
+### SOC 2
+
+SageMaker is SOC 2 compliant - implement appropriate controls.
+
+## Notebook Instance Security
+
+| Control | Implementation |
+|---------|----------------|
+| Prevent internet access | Network isolation + VPC |
+| Encrypt storage | KMS key for EBS volume |
+| Security patching | Lifecycle configuration scripts |
+| MFA | IAM + SAML identity provider |
+
+## Encryption Summary
+
+| What | How | IAM Enforcement |
+|------|-----|-----------------|
+| Training volumes | VolumeKmsKeyId | Null: sagemaker:VolumeKmsKey = false |
+| Model artifacts | OutputKmsKeyId | Null: sagemaker:OutputKmsKey = false |
+| Data in transit | TLS/HTTPS | Default enabled |
+| Inter-container | EnableInterContainerTrafficEncryption | Optional setting |
+
+## Security Architecture Decision
+
+```
+START: Security Requirement?
+│
+├── No internet access?
+│   └── VPC Interface Endpoint (PrivateLink)
+│
+├── Data cannot traverse internet?
+│   └── Network Isolation + VPC Endpoints
+│
+├── Restrict S3 to VPC?
+│   └── VPC Endpoint + Bucket Policy (DENY + sourceVpce)
+│
+├── Enforce encryption?
+│   └── IAM Null Condition (deny if key missing)
+│
+├── PII data?
+│   └── KMS + Glue ETL (obfuscate)
+│
+├── Multi-account sharing?
+│   └── AWS RAM + Model Registry
+│
+└── Disaster recovery?
+    └── AWS Backup + Cross-Region + CloudFormation
+```
 
 ## Related Decisions
 

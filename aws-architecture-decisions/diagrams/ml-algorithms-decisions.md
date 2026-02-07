@@ -45,7 +45,7 @@ flowchart TD
     %% Styling
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8 question
@@ -76,7 +76,7 @@ flowchart TD
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef use fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -105,7 +105,7 @@ flowchart TD
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -136,7 +136,7 @@ flowchart TD
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef output fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
     classDef config fill:#FFFACD,stroke:#DAA520,stroke-width:1px,color:#000000
 
     class Start start
@@ -168,7 +168,7 @@ flowchart TD
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef use fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -202,7 +202,7 @@ flowchart TD
     classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef use fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -362,6 +362,295 @@ flowchart TD
 - **Unsupervised:** No labeled data required
 - **Anomaly Scores:** Returns anomaly score per data point
 - **Streaming:** Can integrate with Kinesis Data Analytics via SQL
+
+---
+
+# Domain-Specific Decision Maps
+
+## NLP Decision Map
+
+### Entity Extraction & Recognition
+
+| Requirement | Solution | Notes |
+|-------------|----------|-------|
+| Pre-built content moderation | Comprehend (DetectSentiment + DetectEntities) | Simplest approach |
+| Multi-language (12+ languages) | Comprehend | Built-in support |
+| Custom entities (legal, medical) | Comprehend Custom Entity Recognition | Train on domain terms |
+| Scanned PDFs with entities | Textract -> Comprehend Custom -> Kendra | Full pipeline |
+| Handwritten annotations | Textract | Handles handwriting |
+
+### Sentiment Analysis
+
+| Requirement | Solution |
+|-------------|----------|
+| Standard sentiment (pos/neg/neutral/mixed) | Comprehend DetectSentiment |
+| Multi-faceted intent understanding | DetectSentiment + DetectEntities + DetectKeyPhrases |
+| Sentiment enrichment pipeline | S3 -> Glue ETL -> Comprehend -> S3 -> SageMaker |
+
+### Text Classification
+
+| Requirement | Solution | Reasoning |
+|-------------|----------|-----------|
+| Phishing detection (multi-word phrases) | N-Gram + Binary Classifier | Analyzes phrase patterns |
+| Spam/not spam | BlazingText OR Comprehend | Binary classification |
+| Multi-class categories | BlazingText (supervised mode) | Custom categories |
+| High-cardinality text features | Target Encoding + cross-validation | Handles many unique values |
+
+### Speech & Translation
+
+| Task | Algorithm |
+|------|-----------|
+| Voice recognition / speech-to-text | Sequence-to-Sequence |
+| Language translation | Sequence-to-Sequence |
+| Text summarization | Sequence-to-Sequence |
+| Question answering | Sequence-to-Sequence |
+
+### Text Feature Engineering
+
+| Technique | Use When |
+|-----------|----------|
+| N-Gram | Phrase patterns matter (phishing, legal clauses) |
+| TF-IDF | Rare/important words matter (document classification) |
+| Bag-of-Words | Simple word frequency (baseline models) |
+| Word2Vec (BlazingText) | Semantic word embeddings |
+
+### NLP Preprocessing Sequence
+
+1. Lowercase conversion
+2. Remove special characters/punctuation
+3. Tokenization
+4. Remove stop words (optional)
+5. Stemming/Lemmatization (optional)
+6. Vectorization (N-Gram/TF-IDF/Word2Vec)
+
+---
+
+## Computer Vision Decision Map
+
+### Task Selection
+
+```
+IF "What is this image?" (single label) -> Image Classification
+IF "Where are objects?" (bounding boxes) -> Object Detection
+IF "Pixel-level classification" -> Semantic Segmentation
+IF "Pre-built API needed" -> Amazon Rekognition
+```
+
+### Image Classification Details
+
+| Scenario | Approach |
+|----------|----------|
+| Single label categorization | Image Classification (CNN) |
+| Multiple simultaneous labels | Image Classification (multi-label config) |
+| Limited labeled data + proprietary images | Transfer Learning (FASTEST) |
+| Medical imaging (high accuracy) | Image Classification + optimize for recall |
+| Probability scores per class | Image Classification with softmax output |
+
+### Object Detection Details
+
+| Scenario | Approach |
+|----------|----------|
+| Multiple objects with locations | Object Detection (bounding boxes) |
+| Multiple defects + localization | Object Detection + Data Augmentation |
+| Real-time object tracking | Object Detection on video frames |
+| Small objects in large images | Object Detection with anchor box tuning |
+| Rare defects (< 0.1%) | Augment heavily + multi-label |
+
+### Ground Truth Labeling Workflow
+
+1. Ground Truth (human labeling)
+2. Lambda functions (annotation consolidation + pre-labeling)
+3. Image Classification (auto-annotation)
+4. Active Learning loop (select hardest examples -> human -> retrain)
+
+### CV Training Optimization
+
+| Issue | Solution |
+|-------|----------|
+| Overfitting (95% train, 85% test) | Increase dropout at flatten layer |
+| Large datasets > EBS volume | Pipe input mode |
+| Distributed image processing | SageMaker Processing + ShardedByS3Key |
+| Need faster training | SageMaker Training Compiler |
+
+### CV Preprocessing
+
+- **Normalization:** Subtract mean, divide by std; scale to [0,1] or [-1,1]
+- **Augmentation:** Rotation, flipping, scaling, color jittering, cropping
+- **Sizing:** Resize all to consistent dimensions (224x224, 299x299, 512x512)
+
+### CV Common Pitfalls
+
+| Mistake | Correction |
+|---------|------------|
+| Object Detection for "What is this?" | Use Image Classification |
+| Semantic Segmentation for classification | Overkill, use Image Classification |
+| K-Means for image classification | K-Means is clustering, not supervised |
+| Not using Transfer Learning with limited data | Speeds up training significantly |
+
+---
+
+## Time Series Decision Map
+
+### Univariate vs Multivariate
+
+| Type | Solution |
+|------|----------|
+| Single variable (stock price, single product sales) | DeepAR |
+| Multiple related variables (multi-department) | DeepAR with dynamic features |
+| Multiple correlated sensors | DeepAR with all sensor readings |
+
+### Time Series Cross-Validation (CRITICAL)
+
+```
+ALWAYS use TimeSeriesSplit for time series data
+NEVER use K-Fold (breaks temporal order, causes data leakage)
+
+TimeSeriesSplit preserves temporal order:
+- Split 1: Train[0:100], Test[100:200]
+- Split 2: Train[0:200], Test[200:300]
+- Always: past -> future
+```
+
+### Time Series Anomaly Detection
+
+| Scenario | Solution |
+|----------|----------|
+| Real-time streaming anomalies | Kinesis Data Analytics + Random Cut Forest |
+| Batch anomaly detection | Random Cut Forest on historical data |
+| IoT sensor anomalies | Kinesis Streams -> Kinesis Analytics (RCF) -> OpenSearch + alerts |
+
+### DeepAR Hyperparameters
+
+| Parameter | Purpose |
+|-----------|---------|
+| context_length | How much history to use |
+| prediction_length | Forecast horizon |
+| num_cells | LSTM units |
+| epochs | Training iterations |
+
+### Time Series Preprocessing
+
+| Issue | Solution |
+|-------|----------|
+| Missing timestamps | Forward fill, backward fill, linear interpolation |
+| Outliers | Use MAE loss (robust), or outlier removal |
+| Different scales across series | Z-score normalization per series |
+| Non-stationary data | Apply differencing |
+
+---
+
+## Anomaly Detection Decision Map
+
+### Streaming vs Batch
+
+| Scenario | Solution |
+|----------|----------|
+| IoT sensor streams | Kinesis Data Analytics + RCF |
+| Real-time IoT with alerting | Kinesis Streams -> Flink -> RCF -> OpenSearch + alerts |
+| Batch historical analysis | SageMaker Random Cut Forest |
+| Multidimensional data (GPS, delivery) | Random Cut Forest (handles correlations) |
+
+### Fraud Detection
+
+| Scenario | Solution |
+|----------|----------|
+| Duplicate accounts | Glue FindMatches (precision='recall') |
+| Imbalanced fraud (0.1% rate) | XGBoost + scale_pos_weight + threshold tuning |
+| Transaction anomalies | Random Cut Forest on transaction features |
+
+### Quality Control / Defects
+
+| Scenario | Solution |
+|----------|----------|
+| Manufacturing defects (multiple types) | Object Detection + augmentation |
+| Continuous monitoring | Real-time: Kinesis -> RCF -> Alerts |
+| Pixel-level defects | Semantic Segmentation |
+
+### Anomaly Detection Decisions
+
+| Question | Answer |
+|----------|--------|
+| Have labeled anomalies? | Supervised (XGBoost, classification) |
+| No labels? | Unsupervised (RCF, autoencoders) |
+| Need immediate alerts? | Kinesis + RCF |
+| Periodic analysis? | SageMaker RCF + Batch Transform |
+| Single metric? | Simple threshold or DeepAR |
+| Multiple correlated features? | RCF (handles correlations) |
+
+---
+
+## Recommendation Systems Decision Map
+
+### Algorithm Selection
+
+| Scenario | Algorithm |
+|----------|-----------|
+| User-item interactions (clicks, purchases) | Collaborative Filtering |
+| Sparse user-item matrix | Factorization Machines |
+| Similar items based on features | KNN (item-to-item) |
+| Text-based similarity | Neural Topic Model |
+| Cold start (new users/items) | Hybrid: content-based + collaborative |
+
+### Feature Engineering for Recommendations
+
+**User Features:**
+- Demographics (age, location)
+- Behavioral (click rate, purchase frequency)
+- Temporal (time of day, day of week)
+- Recency (days since last purchase)
+
+**Item Features:**
+- Category, brand, price
+- Popularity (view count, purchase count)
+- Seasonality
+- Text features (from descriptions using NLP)
+
+### Evaluation Metrics
+
+| Metric | Use Case |
+|--------|----------|
+| NDCG | Ranking quality |
+| MAP | Mean Average Precision |
+| Precision@K, Recall@K | Top-K recommendations |
+| CTR | Click-through rate |
+
+### Deployment Patterns
+
+| Pattern | Solution |
+|---------|----------|
+| Batch recommendations (daily email) | SageMaker Batch Transform |
+| Real-time website | SageMaker endpoint + Feature Store |
+| A/B testing recommendations | Production Variants (90%/10% split) |
+
+---
+
+## Domain Quick Rules
+
+### NLP Quick Rules
+```
+IF offensive content scanning -> THEN Comprehend
+IF scanned PDFs + entities -> THEN Textract + Comprehend Custom + Kendra
+IF voice recognition -> THEN Sequence-to-Sequence
+IF phishing detection -> THEN N-Gram + Binary Classifier
+IF high-cardinality text -> THEN Target Encoding + cross-validation
+```
+
+### Computer Vision Quick Rules
+```
+IF "What is this?" -> THEN Image Classification
+IF "Where are things?" -> THEN Object Detection
+IF pixel-level precision -> THEN Semantic Segmentation
+IF limited data + proprietary images -> THEN Transfer Learning
+IF multiple defects + rare classes -> THEN Object Detection + augmentation
+IF overfitting (95% train, 85% test) -> THEN increase dropout at flatten layer
+```
+
+### Time Series Quick Rules
+```
+IF time series cross-validation -> THEN TimeSeriesSplit (NEVER K-Fold)
+IF multi-department forecast -> THEN DeepAR with dynamic features
+IF streaming anomalies -> THEN Kinesis Analytics + Random Cut Forest
+```
 
 ## Related Decisions
 

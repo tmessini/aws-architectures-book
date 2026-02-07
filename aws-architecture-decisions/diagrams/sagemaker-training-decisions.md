@@ -30,7 +30,7 @@ flowchart TD
     classDef strategy fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -64,7 +64,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -94,7 +94,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -126,7 +126,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2,Q3 question
@@ -156,7 +156,7 @@ flowchart TD
     classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
     classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
     classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
-    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
 
     class Start start
     class Q1,Q2 question
@@ -377,6 +377,118 @@ lifecycle_config = {
     }]
 }
 ```
+
+---
+
+# Feature Engineering & Preprocessing
+
+## Categorical Variables
+
+| Scenario | Technique | Notes |
+|----------|-----------|-------|
+| Few unique values (2-10) | One-Hot Encoding | Creates binary column per category |
+| Many unique values (30-75+) | Target Encoding + smoothing | Encodes by target variable mean |
+| High cardinality (1000s) | Target Encoding + cross-validation | Or hash encoding |
+| Ordinal categories (low/medium/high) | Label Encoding | Preserves order (0, 1, 2) |
+| Binary categories | Label Encoding (0/1) | Simple binary |
+
+## Numerical Variables
+
+### Missing Value Handling
+
+| Scenario | Technique |
+|----------|-----------|
+| Have labeled data | KNN Imputation (most accurate) |
+| Simple approach | Mean/Median imputation |
+| Outliers present | Use median (not mean) |
+| Time series | Forward fill or backward fill |
+
+### Outlier Handling
+
+| Scenario | Technique |
+|----------|-----------|
+| Regression model | Use MAE loss (robust) |
+| Feature engineering | Capping (winsorization) |
+| Regularization | Lasso (L1) handles outliers better |
+
+### Scaling
+
+| Technique | Use When |
+|-----------|----------|
+| StandardScaler | Normally distributed data |
+| MinMaxScaler | Scale to [0,1] |
+| RobustScaler | Outliers present (uses median/IQR) |
+| Log/Box-Cox | Skewed distribution |
+
+## Feature Reduction
+
+### PCA (Principal Component Analysis)
+
+| Use Case | Notes |
+|----------|-------|
+| Many correlated features | Replace with independent components |
+| Multicollinearity in regression | Reduces dimensionality |
+| Curse of dimensionality | Focus on high-variance components |
+
+**Critical:** Drop components with **LOW** variance (not high!)
+
+### Feature Importance
+
+```python
+# XGBoost feature importance
+xgb_model.get_score(importance_type='total_gain')
+```
+
+## Text Feature Engineering
+
+| Technique | Use When |
+|-----------|----------|
+| TF-IDF | Word importance (document classification) |
+| Bag-of-Words | Word counts (baseline models) |
+| N-Gram | Phrase patterns (phishing, legal) |
+| Word embeddings | Semantic relationships (BlazingText) |
+
+## Time-Based Features
+
+Extract from timestamps:
+- Hour, day of week, month, year
+- Is weekend? Is holiday?
+- Time since last event
+- Cyclical encoding (sin/cos for hour/month)
+
+## Preprocessing Sequence (CRITICAL ORDER)
+
+1. Handle missing values
+2. Remove duplicates
+3. Handle outliers (if needed)
+4. Feature engineering (create/transform/encode)
+5. Feature scaling/normalization
+6. Feature selection/reduction
+7. **SHUFFLE DATA** (critical before training!)
+8. Split into train/validation/test
+9. Train model
+
+## Critical Don'ts
+
+| Mistake | Why |
+|---------|-----|
+| Normalize before handling outliers | Outliers affect mean/std |
+| One-Hot for high-cardinality | Dimensionality explosion |
+| K-Fold for time series | Use TimeSeriesSplit |
+| PCA before simpler selection | Try feature selection first |
+| Forget to shuffle after engineering | Data order bias |
+| Mean imputation for time series | Use forward/backward fill |
+
+## Scikit-Learn Preprocessing Toolkit
+
+| Class | Purpose |
+|-------|---------|
+| SimpleImputer | Missing values |
+| OneHotEncoder | Categorical (few categories) |
+| StandardScaler | Z-score normalization |
+| MinMaxScaler | Scale to [0, 1] |
+| RobustScaler | Robust to outliers |
+| PCA | Dimensionality reduction |
 
 ## Related Decisions
 
