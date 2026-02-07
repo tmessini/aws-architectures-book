@@ -9,7 +9,11 @@ A collection of decision diagrams to help architects make informed choices when 
 3. **Follow the flowchart** based on your specific constraints
 4. **Apply elimination rules** to validate your choice
 
+---
+
 ## Decision Diagrams Index
+
+### Core Infrastructure (12 Decision Trees)
 
 | Category | Diagram | Key Decision Points |
 |----------|---------|---------------------|
@@ -25,12 +29,42 @@ A collection of decision diagrams to help architects make informed choices when 
 | [Analytics](#analytics) | [analytics-decisions.md](./diagrams/analytics-decisions.md) | Real-time vs batch, data lakes |
 | [Containers](#containers) | [containers-decisions.md](./diagrams/containers-decisions.md) | ECS vs EKS, Fargate, IRSA |
 | [High Availability](#high-availability) | [high-availability-decisions.md](./diagrams/high-availability-decisions.md) | DR patterns, Multi-AZ, Aurora endpoints |
-| [AI & ML](#ai--ml) | [ai-ml-decisions.md](./diagrams/ai-ml-decisions.md) | Comprehend, Textract, Rekognition, Bedrock |
-| [ML Algorithms](#ai--ml) | [ml-algorithms-decisions.md](./diagrams/ml-algorithms-decisions.md) | NLP, Computer Vision, Time Series, Anomaly Detection |
-| [SageMaker Training](#ai--ml) | [sagemaker-training-decisions.md](./diagrams/sagemaker-training-decisions.md) | HPO, Warm Pools, Pipe Mode, Feature Engineering |
-| [SageMaker Deployment](#ai--ml) | [sagemaker-deployment-decisions.md](./diagrams/sagemaker-deployment-decisions.md) | A/B Testing, Multi-Model, Auto Scaling |
-| [ML Data Engineering](#ai--ml) | [ml-data-engineering-decisions.md](./diagrams/ml-data-engineering-decisions.md) | Kinesis, Glue, Feature Store, IoT |
-| [ML Evaluation & Security](#ai--ml) | [ml-evaluation-security-decisions.md](./diagrams/ml-evaluation-security-decisions.md) | Metrics, VPC, Encryption |
+
+---
+
+## Machine Learning Decision Trees
+
+> **Comprehensive ML/AI coverage for AWS ML Specialty certification and production ML systems.**
+
+The ML decision trees provide end-to-end guidance from algorithm selection through deployment and security—the complete ML lifecycle on AWS.
+
+### ML Service Selection
+
+| Category | Diagram | Key Decision Points |
+|----------|---------|---------------------|
+| [AI & ML Services](#ai--ml) | [ai-ml-decisions.md](./diagrams/ai-ml-decisions.md) | Bedrock vs SageMaker vs Comprehend vs Textract vs Rekognition |
+
+### ML Algorithm & Model Decisions (5 Decision Trees)
+
+| Category | Diagram | Coverage |
+|----------|---------|----------|
+| **ML Algorithms** | [ml-algorithms-decisions.md](./diagrams/ml-algorithms-decisions.md) | NLP, Computer Vision, Time Series, Anomaly Detection, Recommendations |
+| **SageMaker Training** | [sagemaker-training-decisions.md](./diagrams/sagemaker-training-decisions.md) | HPO (Bayesian vs Random), Warm Pools, Pipe Mode, Feature Engineering |
+| **SageMaker Deployment** | [sagemaker-deployment-decisions.md](./diagrams/sagemaker-deployment-decisions.md) | A/B Testing, Multi-Model Endpoints, Auto Scaling, Shadow Testing |
+| **ML Data Engineering** | [ml-data-engineering-decisions.md](./diagrams/ml-data-engineering-decisions.md) | Kinesis, Glue, Feature Store, IoT, Lake House |
+| **ML Evaluation & Security** | [ml-evaluation-security-decisions.md](./diagrams/ml-evaluation-security-decisions.md) | Metrics (F1/MAE), Cross-Validation, VPC Isolation, KMS Encryption |
+
+### ML Quick Reference
+
+| Problem Type | Algorithm | AWS Service |
+|--------------|-----------|-------------|
+| Text classification | BlazingText, BERT | SageMaker / Comprehend |
+| Object detection | YOLO, Faster R-CNN | SageMaker / Rekognition |
+| Time series forecast | DeepAR, Prophet | SageMaker / Forecast |
+| Anomaly detection | Random Cut Forest | SageMaker / Lookout |
+| Recommendations | Factorization Machines | SageMaker / Personalize |
+| Tabular prediction | XGBoost, Linear Learner | SageMaker |
+| Generative AI | Claude, Titan | Bedrock |
 
 ---
 
@@ -220,18 +254,6 @@ Use these to quickly eliminate wrong choices:
 | Custom ML | SageMaker |
 
 [View full diagram →](./diagrams/ai-ml-decisions.md)
-
-#### Detailed ML Decision Documents
-
-For comprehensive ML architecture decisions covering 196+ rules from AWS ML Specialty:
-
-| Document | Scope | Key Topics |
-|----------|-------|------------|
-| [ML Algorithms](./diagrams/ml-algorithms-decisions.md) | Algorithm selection by problem type | NLP, Computer Vision, Time Series, Anomaly Detection, Recommendations |
-| [SageMaker Training](./diagrams/sagemaker-training-decisions.md) | Training configuration and HPO | Bayesian vs Random, Warm Pools, Pipe Mode, Feature Engineering |
-| [SageMaker Deployment](./diagrams/sagemaker-deployment-decisions.md) | Endpoint patterns and scaling | A/B Testing, Multi-Model, Auto Scaling, Shadow Testing |
-| [ML Data Engineering](./diagrams/ml-data-engineering-decisions.md) | Data pipelines for ML | Kinesis, Glue, Feature Store, IoT, Lake House |
-| [ML Evaluation & Security](./diagrams/ml-evaluation-security-decisions.md) | Metrics and security | F1/MAE, TimeSeriesSplit, VPC Isolation, KMS Encryption |
 
 ---
 
