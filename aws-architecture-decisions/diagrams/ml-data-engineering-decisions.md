@@ -130,6 +130,786 @@ flowchart TD
     class IOT_CORE,GREENGRASS,IOT_ANALYTICS,S3_ACTION,LAMBDA_ACTION,KINESIS_ACTION,ANALYTICS_ACTION,EDGE_ML,SAGEMAKER,DATASET service
 ```
 
+## Agricultural IoT Decision
+
+```mermaid
+flowchart TD
+    Start([Agricultural<br/>IoT Sensors]) --> Q1{Protocol?}
+
+    Q1 -->|LoRaWAN / NB-IoT| IOT_CORE[IoT Core<br/>Native LoRaWAN]
+    Q1 -->|Standard WiFi| DIRECT[Direct IoT Core]
+
+    IOT_CORE --> SITEWISE[IoT SiteWise<br/>Asset modeling]
+    SITEWISE --> METRICS[Computed metrics<br/>Aggregations]
+
+    SITEWISE --> EVENTS[IoT Events<br/>Multi-source correlation]
+    EVENTS --> ALERTS[Condition-based<br/>alerts]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class IOT_CORE,DIRECT,SITEWISE,METRICS,EVENTS,ALERTS service
+```
+
+> **Key Decision:** Agricultural sensors (LoRaWAN/NB-IoT) → IoT Core + IoT SiteWise + IoT Events
+> - IoT Core: Native LoRaWAN support
+> - IoT SiteWise: Asset modeling + computed metrics
+> - IoT Events: Multi-source correlation
+> - ❌ NOT custom protocol handlers
+
+## Offline Data Collection Decision
+
+```mermaid
+flowchart TD
+    Start([Disconnected<br/>Data Collection]) --> Q1{Connectivity?}
+
+    Q1 -->|Intermittent/None| SNOWBALL[Snowball Edge<br/>On-vehicle/on-site]
+    Q1 -->|Periodic sync| DATASYNC[DataSync<br/>At depot/station]
+
+    SNOWBALL --> COLLECT[Collect offline<br/>4TB+ per day]
+    COLLECT --> DEPOT{At depot?}
+    DEPOT -->|Yes| DATASYNC
+    DATASYNC --> S3[Transfer to S3<br/>Nightly batch]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,DEPOT question
+    class SNOWBALL,DATASYNC,COLLECT,S3 service
+```
+
+> **Key Decision:** Vehicle/field data with limited connectivity → Snowball Edge + DataSync
+> - Snowball Edge: Collect offline (4TB+/day)
+> - DataSync: Transfer at depot/station
+> - ❌ NOT direct streaming (no connectivity)
+> - ❌ NOT Storage Gateway (needs network)
+
+## High-Volume Streaming Ingestion Decision
+
+```mermaid
+flowchart TD
+    Start([10K+ sources<br/>per minute]) --> Q1{Output format?}
+
+    Q1 -->|JSON to Parquet| KINESIS[Kinesis Streams<br/>+ Firehose]
+    Q1 -->|Raw JSON| KDS_ONLY[Kinesis Streams<br/>only]
+
+    KINESIS --> PARTITION{Partitioning}
+    PARTITION --> DYNAMIC[Dynamic partitioning<br/>region/date/hour]
+    PARTITION --> GLUE_CATALOG[Glue Data Catalog<br/>schema]
+
+    KINESIS --> FEATURES[Native Parquet<br/>Snappy compression<br/>Serverless]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,PARTITION question
+    class KINESIS,KDS_ONLY,DYNAMIC,GLUE_CATALOG service
+    class FEATURES note
+```
+
+> **Key Decision:** High-volume JSON to Parquet → Kinesis Streams + Firehose
+> - Native JSON → Parquet conversion
+> - Dynamic partitioning by region/date
+> - ❌ NOT API Gateway (rate limits at 10K+/min)
+> - ❌ NOT custom NiFi (Kinesis is native)
+
+## Feature Store Versioning and Time Travel Decision
+
+```mermaid
+flowchart TD
+    Start([Feature Versioning<br/>+ Time Travel]) --> FS[SageMaker Feature Store<br/>+ EventTime]
+
+    FS --> FEATURES{Features}
+    FEATURES --> EVENTTIME[EventTime parameter<br/>enables time travel]
+    FEATURES --> ONLINE[Online store<br/>real-time inference]
+    FEATURES --> OFFLINE[Offline store<br/>batch training]
+    FEATURES --> VERSION[Built-in versioning<br/>+ lineage tracking]
+
+    FS --> USE_CASES[A/B testing<br/>Rollback<br/>Train/inference consistency]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class FS service
+    class EVENTTIME,ONLINE,OFFLINE,VERSION,USE_CASES note
+```
+
+> **Key Decision:** Feature versioning + time travel + consistency → Feature Store + EventTime
+> - EventTime enables time travel queries
+> - ❌ NOT RDS/DynamoDB (no versioning/time travel)
+> - ❌ NOT custom S3 (no managed consistency)
+
+## Regulatory Reproducibility Decision
+
+```mermaid
+flowchart TD
+    Start([Recreate Exact<br/>Past Training Data]) --> FS[Feature Store Offline<br/>+ EventTime]
+
+    FS --> FEATURES{Features}
+    FEATURES --> OFFLINE[Offline store<br/>all historical records]
+    FEATURES --> TIME_TRAVEL[Time travel queries<br/>exact past values]
+    FEATURES --> VERSION_CODE[Version-controlled<br/>Processing jobs]
+
+    FS --> AUDIT[Complete audit trail<br/>data + code]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class FS service
+    class OFFLINE,TIME_TRAVEL,VERSION_CODE,AUDIT note
+```
+
+> **Key Decision:** Regulatory reproducibility + compliance → Feature Store Offline + EventTime
+> - Recreate exact training data at any point
+> - Version-controlled processing for audit trail
+> - ❌ NOT snapshots (no fine-grained time travel)
+
+## Real-Time Streaming Features Decision
+
+```mermaid
+flowchart TD
+    Start([Sub-Second<br/>Streaming Features]) --> PIPELINE[Kinesis Streams<br/>+ Managed Flink<br/>+ Feature Store Online]
+
+    PIPELINE --> KINESIS[Kinesis Data Streams<br/>reliable ingest]
+    KINESIS --> FLINK[Managed Flink<br/>windowed aggregations]
+    FLINK --> ONLINE[Feature Store Online<br/>sub-second reads]
+
+    PIPELINE --> BENEFITS[Native SageMaker integration<br/>Exactly-once processing]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class PIPELINE service
+    class KINESIS,FLINK,ONLINE,BENEFITS note
+```
+
+> **Key Decision:** Sub-second windowed aggregations → Kinesis + Managed Flink + Feature Store Online
+> - ❌ NOT Firehose (min 60s buffer)
+> - ❌ NOT Lambda at high volume (throttling)
+
+## Streaming Feature Quality Decision
+
+```mermaid
+flowchart TD
+    Start([1M Events/Min<br/>Quality Validation]) --> PIPELINE[Kinesis Data Analytics<br/>+ Glue Data Quality]
+
+    PIPELINE --> KDA[Real-time SQL<br/>quality validation]
+    KDA --> GLUE_DQ[Glue Data Quality rules<br/>declarative]
+    GLUE_DQ --> ROUTE{Route}
+    ROUTE --> VALID[Valid → Feature Store]
+    ROUTE --> DLQ[Failed → Dead letter queue]
+
+    PIPELINE --> SCALE[Scales to 1M events/min]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class ROUTE question
+    class PIPELINE,KDA,GLUE_DQ service
+    class VALID,DLQ,SCALE note
+```
+
+> **Key Decision:** High-volume streaming quality → Kinesis Data Analytics + Glue DQ Rules
+> - ❌ NOT Lambda (limits at 1M events/min)
+> - ❌ NOT custom validation (use declarative rules)
+
+## Automatic Feature Selection Decision
+
+```mermaid
+flowchart TD
+    Start([500 Features<br/>Auto-Determine Optimal]) --> RFECV[SageMaker Processing<br/>+ scikit-learn RFECV]
+
+    RFECV --> FEATURES{Method}
+    FEATURES --> RFE[Recursive Feature<br/>Elimination]
+    FEATURES --> CV[Cross-validation<br/>RFECV]
+    FEATURES --> ESTIMATOR[Tree-based estimator<br/>Random Forest]
+
+    RFECV --> OUTPUT[Auto-determines<br/>optimal feature count]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class RFECV service
+    class RFE,CV,ESTIMATOR,OUTPUT note
+```
+
+> **Key Decision:** 500 features + auto-determine count → SageMaker Processing + RFECV
+> - Evaluates features in model context
+> - ❌ NOT PCA (not interpretable)
+> - ❌ NOT manual selection (not scalable)
+
+## Unified Data Catalog Decision
+
+```mermaid
+flowchart TD
+    Start([20 Teams<br/>Hourly Updates]) --> CATALOG[Glue Data Catalog<br/>+ Crawlers + Lake Formation]
+
+    CATALOG --> FEATURES{Features}
+    FEATURES --> CENTRAL[Central metadata<br/>repository]
+    FEATURES --> AUTO[Auto-discover<br/>structured + unstructured]
+    FEATURES --> INCREMENTAL[Hourly incremental<br/>crawling]
+    FEATURES --> ACCESS[Lake Formation<br/>access control]
+
+    CATALOG --> TOOLS[Works with SageMaker<br/>EMR, Athena]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class CATALOG service
+    class CENTRAL,AUTO,INCREMENTAL,ACCESS,TOOLS note
+```
+
+> **Key Decision:** Multi-team catalog + hourly updates → Glue Data Catalog + Crawlers + Lake Formation
+> - Central metadata for all tools
+> - Incremental crawling for updates
+
+## Deeply Nested JSON Processing Decision
+
+```mermaid
+flowchart TD
+    Start([Nested JSON<br/>20 Levels Deep]) --> GLUE[Glue DynamicFrames<br/>+ relationalize]
+
+    GLUE --> FEATURES{Features}
+    FEATURES --> DYNAMIC[DynamicFrames<br/>varying schemas]
+    FEATURES --> FLATTEN[relationalize<br/>flattens nested JSON]
+    FEATURES --> PARQUET[Parquet output<br/>reduces scan costs]
+    FEATURES --> BOOKMARK[Job bookmarks<br/>incremental processing]
+
+    GLUE --> CRAWLERS[Crawlers auto-detect<br/>schema evolution]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class GLUE service
+    class DYNAMIC,FLATTEN,PARQUET,BOOKMARK,CRAWLERS note
+```
+
+> **Key Decision:** Deeply nested JSON + schema evolution → Glue DynamicFrames + relationalize()
+> - Handles varying schemas automatically
+> - ❌ NOT standard Spark DataFrames (schema issues)
+
+## Complex JSONPath Queries Decision
+
+```mermaid
+flowchart TD
+    Start([100M Docs<br/>Complex JSONPath]) --> DOCDB[Amazon DocumentDB<br/>+ Read Replicas]
+
+    DOCDB --> FEATURES{Features}
+    FEATURES --> NATIVE[Native JSONPath<br/>query support]
+    FEATURES --> AUTO_INDEX[Auto-indexes all<br/>document attributes]
+    FEATURES --> REPLICAS[Read replicas<br/>horizontal scaling]
+
+    DOCDB --> LATENCY[Sub-second query<br/>response]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class DOCDB service
+    class NATIVE,AUTO_INDEX,REPLICAS,LATENCY note
+```
+
+> **Key Decision:** Complex JSONPath + sub-second response → Amazon DocumentDB
+> - Purpose-built for JSON documents
+> - ❌ NOT DynamoDB (limited JSONPath)
+> - ❌ NOT Athena (not sub-second)
+
+## Columnar Analytics Optimization Decision
+
+```mermaid
+flowchart TD
+    Start([10TB Daily<br/>20-30 of 200 Columns]) --> PARQUET[Parquet + Snappy<br/>+ 256 MB Block]
+
+    PARQUET --> CONFIG{Configuration}
+    CONFIG --> COLUMNAR[Columnar format<br/>read only needed columns]
+    CONFIG --> SNAPPY[Snappy compression<br/>fast decompress]
+    CONFIG --> BLOCK[256 MB block size<br/>better for wide tables]
+    CONFIG --> STATS[Column statistics<br/>predicate pushdown]
+
+    PARQUET --> SPLITTABLE[Splittable for<br/>parallel processing]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class PARQUET service
+    class COLUMNAR,SNAPPY,BLOCK,STATS,SPLITTABLE note
+```
+
+> **Key Decision:** Wide table analytics + 30-min SLA → Parquet + Snappy + 256 MB block
+> - ❌ NOT GZIP (slower decompress)
+> - ❌ NOT CSV/JSON (row-based, reads everything)
+
+## Real Estate Data Pipeline Decision
+
+```mermaid
+flowchart TD
+    Start([Multi-Source<br/>Real Estate Data]) --> PIPELINE[Glue + DMS<br/>+ Comprehend]
+
+    PIPELINE --> SOURCES{Sources}
+    SOURCES --> SCRAPE[Glue Python shell<br/>web scraping]
+    SOURCES --> API[Glue custom connectors<br/>RESO APIs]
+    SOURCES --> DB[DMS<br/>database replication]
+
+    PIPELINE --> PROCESS{Processing}
+    PROCESS --> DEDUP[Glue ML transforms<br/>deduplication]
+    PROCESS --> NLP[Comprehend<br/>NLP feature extraction]
+    PROCESS --> INDEX[OpenSearch + Lambda<br/>less than 10 min index]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class SOURCES,PROCESS question
+    class PIPELINE service
+    class SCRAPE,API,DB,DEDUP,NLP,INDEX note
+```
+
+> **Key Decision:** Multi-source ingestion + NLP + dedup → Glue + DMS + Comprehend
+> - Purpose-built services for each source type
+
+## Sparse Data for Recommendations Decision
+
+```mermaid
+flowchart TD
+    Start([10M Users x 1M Items<br/>0.01% Density]) --> TFRECORD[TFRecord<br/>+ tf.io.serialize_sparse]
+
+    TFRECORD --> FEATURES{Features}
+    FEATURES --> OPTIMAL[Optimal for sparse<br/>DL data]
+    FEATURES --> SPARSE[Maintains sparse<br/>structure]
+    FEATURES --> EFFICIENT[Only stores non-zero<br/>values + indices]
+
+    TFRECORD --> INTEGRATION[Seamless with<br/>SageMaker + S3]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class TFRECORD service
+    class OPTIMAL,SPARSE,EFFICIENT,INTEGRATION note
+```
+
+> **Key Decision:** 0.01% sparse recommendation data → TFRecord + serialize_sparse
+> - ❌ NOT convert to dense (massive waste)
+> - ❌ NOT CSV (doesn't preserve sparse structure)
+
+## Comprehensive Data Lineage Decision
+
+```mermaid
+flowchart TD
+    Start([Healthcare Regulatory<br/>RDS + S3 + IoT]) --> GLUE[Glue Data Quality<br/>+ Catalog Lineage<br/>+ Workflows]
+
+    GLUE --> FEATURES{Features}
+    FEATURES --> NATIVE[Native lineage<br/>tracking]
+    FEATURES --> DEPS[Transformation<br/>dependencies captured]
+    FEATURES --> DQ[Data Quality<br/>validation + monitoring]
+    FEATURES --> SCHEMA[Data Catalog<br/>schema evolution]
+
+    GLUE --> AUDIT[CloudTrail immutable logs<br/>EventBridge notifications]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class GLUE service
+    class NATIVE,DEPS,DQ,SCHEMA,AUDIT note
+```
+
+> **Key Decision:** Healthcare regulatory lineage → Glue (Data Quality + Catalog + Workflows)
+> - Serverless, minimal overhead
+> - ❌ NOT Apache Atlas on EMR (high operational overhead)
+> - ❌ NOT DataZone (business-level, not technical ML)
+> - ❌ NOT custom Step Functions + Neptune
+
+## Model Registry Access Control Decision
+
+```mermaid
+flowchart TD
+    Start([Team-Based<br/>Model Access]) --> IAM[IAM Policies<br/>ModelPackageGroupName<br/>+ RequestTag]
+
+    IAM --> FEATURES{Features}
+    FEATURES --> GROUP[sagemaker:ModelPackageGroupName<br/>condition]
+    FEATURES --> TAG[aws:RequestTag<br/>tag-based deployment]
+    FEATURES --> ROLES[Team roles with<br/>restricted actions]
+    FEATURES --> ACTIONS[CreateModel/CreateEndpoint<br/>controlled]
+
+    IAM --> AUDIT[CloudTrail auto-audit<br/>all API calls]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class IAM service
+    class GROUP,TAG,ROLES,ACTIONS,AUDIT note
+```
+
+> **Key Decision:** Team-based Model Registry access → IAM with ModelPackageGroupName + RequestTag
+> - Native AWS, minimal overhead
+> - ❌ NOT separate accounts per team
+
+## Distributed Time-Window Features Decision
+
+```mermaid
+flowchart TD
+    Start([50M Records<br/>2-Hour Deadline]) --> PROCESSING[SageMaker Processing<br/>+ PySpark]
+
+    PROCESSING --> FEATURES{Features}
+    FEATURES --> DISTRIBUTED[Distributed computing<br/>multi-instance]
+    FEATURES --> PARALLEL[PySpark parallel<br/>time-window aggregations]
+    FEATURES --> SHARDING[Macrosharding +<br/>microsharding]
+    FEATURES --> SCALE[Scalable for<br/>50M records]
+
+    PROCESSING --> BENEFIT[Better ML workflow<br/>integration]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class PROCESSING service
+    class DISTRIBUTED,PARALLEL,SHARDING,SCALE,BENEFIT note
+```
+
+> **Key Decision:** 50M records + 2-hour deadline → SageMaker Processing + PySpark
+> - ❌ NOT Data Wrangler (interactive tool, not for batch)
+
+## Geospatial Features Decision
+
+```mermaid
+flowchart TD
+    Start([5M Addresses<br/>Spatial Relationships]) --> PIPELINE[SageMaker Processing<br/>+ GeoPandas + H3<br/>+ Feature Store]
+
+    PIPELINE --> FEATURES{Features}
+    FEATURES --> GEOPANDAS[GeoPandas<br/>standard geospatial lib]
+    FEATURES --> H3[H3 hexagonal indexing<br/>clustering]
+    FEATURES --> ISO[Isochrones<br/>reachable service areas]
+    FEATURES --> GEOHASH[Feature Store<br/>geohash partitioning]
+
+    PIPELINE --> BENEFIT[Efficient spatial<br/>queries]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class PIPELINE service
+    class GEOPANDAS,H3,ISO,GEOHASH,BENEFIT note
+```
+
+> **Key Decision:** 5M addresses + spatial features → Processing + GeoPandas + H3 + Feature Store
+> - ❌ NOT quad-trees in-memory (doesn't scale)
+
+## Incremental Data Loading Decision
+
+```mermaid
+flowchart TD
+    Start([500 GB/Hour<br/>Exactly-Once]) --> HUDI[Apache Hudi MoR<br/>+ Glue + Timeline]
+
+    HUDI --> FEATURES{Features}
+    FEATURES --> INCREMENTAL[Hudi incremental<br/>processing]
+    FEATURES --> EXACTLY[Exactly-once<br/>semantics built-in]
+    FEATURES --> MOR[Merge-on-read<br/>optimized for writes]
+    FEATURES --> BOOKMARK[Glue bookmarks<br/>state tracking]
+    FEATURES --> TIMELINE[Hudi timeline<br/>time-travel queries]
+
+    HUDI --> BENEFIT[Concurrent reads<br/>during writes]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class HUDI service
+    class INCREMENTAL,EXACTLY,MOR,BOOKMARK,TIMELINE,BENEFIT note
+```
+
+> **Key Decision:** 500 GB/hr + exactly-once + time-travel → Apache Hudi MoR + Glue
+> - ❌ NOT DMS (database migration tool)
+
+## Data Standardization Decision
+
+```mermaid
+flowchart TD
+    Start([10M Products<br/>Currency/Unit/Date]) --> DATABREW[Glue DataBrew<br/>+ Recipe Versioning<br/>+ CDC]
+
+    DATABREW --> FEATURES{Features}
+    FEATURES --> TRANSFORMS[250+ built-in<br/>transformations]
+    FEATURES --> PARSE[Parse currencies<br/>convert units<br/>normalize dates]
+    FEATURES --> VISUAL[Visual interface<br/>fast development]
+    FEATURES --> VERSION[Recipe versioning<br/>audit trail]
+
+    DATABREW --> INCREMENTAL[Incremental<br/>processing CDC]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class DATABREW service
+    class TRANSFORMS,PARSE,VISUAL,VERSION,INCREMENTAL note
+```
+
+> **Key Decision:** 10M product standardization → Glue DataBrew + Recipe Versioning
+> - ❌ NOT Athena SQL (complex standardization at scale)
+
+## Multi-Source Healthcare ETL Decision
+
+```mermaid
+flowchart TD
+    Start([CSV + XML + Text<br/>Entity Extraction]) --> GLUE[Glue Studio Visual ETL<br/>+ Custom Transforms]
+
+    GLUE --> FEATURES{Features}
+    FEATURES --> VISUAL[Visual ETL<br/>interface]
+    FEATURES --> FORMATS[Multiple formats<br/>CSV, XML, text]
+    FEATURES --> CUSTOM[Custom transforms<br/>entity extraction]
+    FEATURES --> JOINS[Visual join<br/>operations]
+
+    GLUE --> LINEAGE[Data Catalog<br/>automatic lineage]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class GLUE service
+    class VISUAL,FORMATS,CUSTOM,JOINS,LINEAGE note
+```
+
+> **Key Decision:** Multi-source healthcare ETL → Glue Studio Visual ETL + Custom Transforms
+> - Automatic lineage tracking
+
+## High-Volume CDR Processing Decision
+
+```mermaid
+flowchart TD
+    Start([50B CDRs/Day<br/>300% Spikes]) --> PIPELINE[Kinesis On-Demand<br/>+ Managed Flink<br/>+ DynamoDB + Firehose]
+
+    PIPELINE --> COMPONENTS{Components}
+    COMPONENTS --> KINESIS[Kinesis on-demand<br/>auto-handle spikes]
+    COMPONENTS --> FLINK[Flink Table API<br/>stream-table joins]
+    COMPONENTS --> DYNAMO[DynamoDB<br/>customer enrichment]
+    COMPONENTS --> MASK[Flink masking<br/>anonymization]
+    COMPONENTS --> FIREHOSE[Firehose dynamic<br/>partitioning by region]
+
+    PIPELINE --> SLA[5-minute<br/>processing met]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PIPELINE service
+    class KINESIS,FLINK,DYNAMO,MASK,FIREHOSE,SLA note
+```
+
+> **Key Decision:** 50B CDRs/day + 300% spikes → Kinesis + Flink + DynamoDB + Firehose
+> - ❌ NOT Direct Connect (not for application ingestion)
+> - ❌ NOT IoT Core (for IoT devices, not network switches)
+
+## Educational Platform Streaming Decision
+
+```mermaid
+flowchart TD
+    Start([5M Students<br/>SCORM/xAPI]) --> PIPELINE[Kinesis + Lambda<br/>+ CloudHSM + Analytics]
+
+    PIPELINE --> COMPONENTS{Components}
+    COMPONENTS --> STREAMS[Kinesis streams<br/>per data format]
+    COMPONENTS --> LAMBDA[Lambda format<br/>normalization]
+    COMPONENTS --> HSM[CloudHSM<br/>PII tokenization FERPA]
+    COMPONENTS --> KDA[Kinesis Analytics<br/>real-time adaptive]
+    COMPONENTS --> AGG[Firehose + Lambda<br/>hourly aggregation]
+
+    PIPELINE --> OUTPUT[Redshift dashboards<br/>S3 + Glacier archival]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PIPELINE service
+    class STREAMS,LAMBDA,HSM,KDA,AGG,OUTPUT note
+```
+
+> **Key Decision:** Educational SCORM/xAPI + FERPA → Kinesis + Lambda + CloudHSM
+> - CloudHSM for PII tokenization compliance
+
+## Kafka to Feature Store Decision
+
+```mermaid
+flowchart TD
+    Start([Kafka 50K TPS<br/>Sub-Second]) --> PIPELINE[Managed Flink<br/>+ Lambda<br/>+ Feature Store]
+
+    PIPELINE --> COMPONENTS{Components}
+    COMPONENTS --> CONSUME[Flink consume<br/>Kafka topics]
+    COMPONENTS --> AGGREGATE[Flink SQL windowed<br/>1min, 5min, 1hr]
+    COMPONENTS --> PUTRECORD[Lambda PutRecord<br/>to Feature Store]
+
+    PIPELINE --> RESULT[Sub-second latency<br/>50K TPS handled]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PIPELINE service
+    class CONSUME,AGGREGATE,PUTRECORD,RESULT note
+```
+
+> **Key Decision:** Kafka 50K TPS + sub-second → Managed Flink + Lambda + Feature Store
+> - ❌ NOT Glue Streaming (not sub-second)
+> - ❌ NOT Kinesis Data Analytics SQL (deprecated)
+
+## IoT Schema Evolution Decision
+
+```mermaid
+flowchart TD
+    Start([Monthly New Sensors<br/>No Manual Work]) --> REGISTRY[Glue Schema Registry<br/>+ Feature Processor SDK]
+
+    REGISTRY --> FEATURES{Features}
+    FEATURES --> CENTRAL[Schema Registry<br/>centralized versions]
+    FEATURES --> AVRO[Avro backward<br/>compatibility]
+    FEATURES --> COMPAT[New fields don't<br/>break consumers]
+    FEATURES --> SDK[Feature Processor SDK<br/>dynamic transformations]
+
+    REGISTRY --> DECORATOR[@feature_processor<br/>auto-load, transform, ingest]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class REGISTRY service
+    class CENTRAL,AVRO,COMPAT,SDK,DECORATOR note
+```
+
+> **Key Decision:** IoT schema evolution → Glue Schema Registry (Avro) + Feature Processor SDK
+> - Backward compatible schema changes
+
+## Isolated Camera Network Decision
+
+```mermaid
+flowchart TD
+    Start([500 Cameras<br/>No Internet]) --> PANORAMA[Panorama + SageMaker<br/>+ IoT Greengrass]
+
+    PANORAMA --> COMPONENTS{Components}
+    COMPONENTS --> CAMERA[Panorama<br/>purpose-built for cameras]
+    COMPONENTS --> LOCAL[Process multiple<br/>streams locally]
+    COMPONENTS --> OFFLINE[No internet for<br/>inference]
+    COMPONENTS --> TRAIN[SageMaker<br/>train models]
+    COMPONENTS --> UPDATE[IoT Greengrass<br/>remote model updates]
+
+    PANORAMA --> MANAGE[Systems Manager<br/>remote management]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PANORAMA service
+    class CAMERA,LOCAL,OFFLINE,TRAIN,UPDATE,MANAGE note
+```
+
+> **Key Decision:** Isolated cameras + quarterly updates → Panorama + SageMaker + IoT Greengrass
+> - ❌ NOT Kinesis Video Streams (needs internet)
+
 ## Lake House Architecture Decision
 
 ```mermaid
@@ -193,6 +973,8 @@ flowchart TD
 > **Rules:**
 > - Data Wrangler custom transforms: ONLY Pandas, PySpark, SQL available
 > - Feature importance analysis: Use Data Wrangler Quick Model visualization
+> - Drop duplicates: Use Data Wrangler drop duplicates transform (NOT EMR)
+> - Z-Score normalization: Use Glue DataBrew (standardizes to mean=0, std=1)
 
 ## Document Processing Decision
 
@@ -222,10 +1004,214 @@ flowchart TD
     class PIPELINE note
 ```
 
+## JSON to Parquet Streaming Decision
+
+```mermaid
+flowchart TD
+    Start([JSON Streaming]) --> Q1{Delivery need?}
+
+    Q1 -->|S3 with format conversion| FIREHOSE[Kinesis Firehose<br/>JSON to Parquet]
+    Q1 -->|Custom processing| STREAMS[Kinesis Streams<br/>+ Lambda]
+
+    FIREHOSE --> CONFIG{Configuration}
+    CONFIG --> FORMAT[Output format: Parquet<br/>Compression: Snappy]
+    CONFIG --> BUFFER[Buffer hints:<br/>Size + Interval]
+
+    FORMAT --> GLUE[Glue Data Catalog<br/>for schema]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,CONFIG question
+    class FIREHOSE,STREAMS,FORMAT,BUFFER,GLUE service
+```
+
+> **Rule:** JSON to Parquet streaming: Use Kinesis Firehose (NOT Kinesis Streams) for format conversion. Configure output format=Parquet, compression=Snappy.
+
+## IoT Weather Forecasting Decision
+
+```mermaid
+flowchart TD
+    Start([Weather Forecasting]) --> INGEST{Data Ingestion}
+
+    INGEST --> IOT[IoT Core<br/>Sensor data]
+    IOT --> TIMESTREAM[Amazon Timestream<br/>Time series storage]
+
+    TIMESTREAM --> ENRICH{Enrichment}
+    ENRICH --> GEOSPATIAL[Geospatial ML<br/>Location features]
+    ENRICH --> LOCATION[Location Service<br/>Coordinates]
+
+    GEOSPATIAL --> DEEPAR[DeepAR<br/>Time series forecast]
+    DEEPAR --> OUTPUT[Weather predictions<br/>with location context]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class INGEST,ENRICH question
+    class IOT,TIMESTREAM,GEOSPATIAL,LOCATION,DEEPAR,OUTPUT service
+```
+
+> **Rule:** Weather forecasting with IoT sensors: IoT Core → Timestream → Geospatial ML (location enrichment) → DeepAR (NOT IoT Analytics for time series storage).
+
+## Glue Data Quality Decision
+
+```mermaid
+flowchart TD
+    Start([Data Quality Need]) --> Q1{Scale?}
+
+    Q1 -->|Multi-tenant 1-5TB/day| GLUE_DQ[Glue Data Quality<br/>ML Anomaly Detection]
+    Q1 -->|Small scale| CUSTOM[Custom Lambda<br/>validation]
+
+    GLUE_DQ --> FEATURES{Features}
+    FEATURES --> AUTO[Automatic anomaly<br/>detection]
+    FEATURES --> CATALOG[Data Catalog level<br/>deployment]
+    FEATURES --> TENANT[Tenant isolation<br/>maintained]
+    FEATURES --> CW[CloudWatch + SNS<br/>built-in]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class GLUE_DQ,CUSTOM service
+    class AUTO,CATALOG,TENANT,CW note
+```
+
+> **Key Decision:** Multi-tenant + high volume + auto-detection → Glue Data Quality + ML Anomaly Detection
+> - ML learns patterns (no manual rules)
+> - Data Catalog level deployment
+> - ❌ NOT Lambda (limits at 1-5TB/day)
+> - ❌ NOT Model Monitor (model drift ≠ data quality)
+> - ❌ NOT Apache Griffin on EMR (expensive per-tenant clusters)
+
+## Glue Schema Registry Decision
+
+```mermaid
+flowchart TD
+    Start([Schema Governance]) --> Q1{Protocol?}
+
+    Q1 -->|Avro + Kinesis| GLUE_SR[Glue Schema Registry]
+    Q1 -->|EventBridge events| EB_SR[EventBridge Schema<br/>Registry]
+
+    GLUE_SR --> FEATURES{Features}
+    FEATURES --> COMPAT[Compatibility modes<br/>backward/forward/full]
+    FEATURES --> MULTI_ENV[Multiple registries<br/>per environment]
+    FEATURES --> KINESIS[Seamless Kinesis<br/>integration]
+    FEATURES --> AUTO_SER[Auto serialization/<br/>deserialization]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class GLUE_SR,EB_SR service
+    class COMPAT,MULTI_ENV,KINESIS,AUTO_SER note
+```
+
+> **Key Decision:** Avro + Kinesis + schema governance → Glue Schema Registry
+> - Native Kinesis integration
+> - Compatibility modes: backward, forward, full
+> - ❌ NOT EventBridge Schema Registry (EventBridge events only)
+> - ❌ NOT Confluent on EKS (Kubernetes overhead)
+
+## Audio Feature Extraction Decision
+
+```mermaid
+flowchart TD
+    Start([Audio to Features]) --> TRANSCRIBE[Amazon Transcribe<br/>Audio to text]
+
+    TRANSCRIBE --> COMPREHEND[Amazon Comprehend]
+    COMPREHEND --> FEATURES{Features}
+    FEATURES --> SENTIMENT[Sentiment analysis]
+    FEATURES --> ENTITIES[Entity extraction]
+    FEATURES --> TOPICS[Key topics]
+
+    TRANSCRIBE --> SPEAKER[Speaker diarization<br/>Identify speakers]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class TRANSCRIBE,COMPREHEND service
+    class SENTIMENT,ENTITIES,TOPICS,SPEAKER note
+```
+
+> **Key Decision:** Audio → features with minimal code → Transcribe + Comprehend
+> - Transcribe: Audio → text
+> - Comprehend: Text → sentiment, entities, topics
+> - ❌ NOT Batch + BERT + EMR (extensive custom code)
+> - ❌ NOT Rekognition (images/video, not audio)
+
+## Multi-Protocol Ingestion Decision
+
+```mermaid
+flowchart TD
+    Start([Multi-Protocol<br/>Ingestion]) --> PROTOCOLS{Protocol}
+
+    PROTOCOLS -->|EDI/AS2 40%| B2B[B2B Data<br/>Interchange]
+    PROTOCOLS -->|REST 30%| APIGW[API Gateway]
+    PROTOCOLS -->|SFTP 20%| TRANSFER[Transfer Family]
+    PROTOCOLS -->|Email 10%| WORKMAIL[WorkMail + Lambda]
+
+    B2B --> GLUE[Glue Workflows<br/>Transform + Validate]
+    APIGW --> GLUE
+    TRANSFER --> GLUE
+    WORKMAIL --> GLUE
+
+    GLUE --> AUDIT[CloudTrail + Glue<br/>Job Bookmarks]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class PROTOCOLS question
+    class B2B,APIGW,TRANSFER,WORKMAIL,GLUE service
+    class AUDIT note
+```
+
+> **Key Decision:** Multi-protocol ingestion → Purpose-built services
+> - EDI/AS2 → B2B Data Interchange
+> - REST → API Gateway
+> - SFTP → Transfer Family
+> - Email → WorkMail + Lambda
+> - ❌ NOT DataSync (no AS2/REST)
+> - ❌ NOT MSK + Kafka Connect (no AS2/email connectors)
+
 ## Keyword -> Service Mapping
 
 | Keywords / Signals | Service | Reasoning |
 |--------------------|---------|-----------|
+| JSON to Parquet streaming | Kinesis Firehose | Built-in format conversion |
+| drop duplicates | Data Wrangler | Drop duplicates transform |
+| Z-Score normalization | Glue DataBrew | Standardization recipe |
+| weather forecasting IoT | Timestream + Geospatial ML + DeepAR | Time series + location |
+| multi-tenant data quality | Glue Data Quality + ML Anomaly Detection | Auto pattern learning |
+| Avro schema governance | Glue Schema Registry | Kinesis integration |
+| audio feature extraction | Transcribe + Comprehend | Minimal custom code |
+| EDI/AS2 ingestion | B2B Data Interchange | Native protocol support |
+| multi-protocol ingestion | B2B + API Gateway + Transfer Family | Purpose-built services |
+| visual no-code data prep | Glue DataBrew | 250+ transformations |
 | custom transforms | Data Wrangler | Pandas, PySpark, SQL only |
 | feature importance visualization | Data Wrangler Quick Model | Quick insights before training |
 | MongoDB streaming to S3 | Kinesis Firehose + Lambda | Lambda transforms → HTTP endpoint |
@@ -235,6 +1221,21 @@ flowchart TD
 | real-time features ingestion | Firehose → Online FeatureGroup | Feature Store integration |
 | real-time streaming analytics | Kinesis Data Analytics | SQL on streams |
 | streaming anomaly detection | KDA + RANDOM_CUT_FOREST | Built-in ML function |
+| agricultural LoRaWAN sensors | IoT Core + IoT SiteWise + IoT Events | Asset modeling + correlation |
+| offline vehicle data 4TB+/day | Snowball Edge + DataSync | Collect offline, sync at depot |
+| 10K+ sources/minute JSON to Parquet | Kinesis Streams + Firehose | Dynamic partitioning |
+| disconnected data collection | Snowball Edge | On-site collection |
+| feature versioning + time travel | Feature Store + EventTime | A/B testing, rollback |
+| regulatory reproducibility | Feature Store Offline + EventTime | Audit trail compliance |
+| sub-second streaming features | Kinesis + Managed Flink + Feature Store Online | Windowed aggregations |
+| streaming feature quality 1M/min | Kinesis Data Analytics + Glue DQ | Declarative validation |
+| 500 features auto-selection | SageMaker Processing + RFECV | Auto-determines optimal count |
+| unified catalog 20 teams | Glue Data Catalog + Crawlers + Lake Formation | Central metadata |
+| nested JSON 20 levels | Glue DynamicFrames + relationalize() | Flatten + Parquet output |
+| complex JSONPath 100M docs | Amazon DocumentDB + Read Replicas | Sub-second response |
+| columnar analytics 200 columns | Parquet + Snappy + 256 MB block | Predicate pushdown |
+| multi-source real estate | Glue + DMS + Comprehend | Web scraping + API + DB |
+| sparse data 0.01% density | TFRecord + serialize_sparse | Only stores non-zero values |
 | delivery to S3/Redshift | Kinesis Data Firehose | Managed delivery |
 | stream transformation | Firehose + Lambda | Transform before delivery |
 | MongoDB to S3 streaming | Firehose + Lambda | Source connector |
@@ -650,3 +1651,28 @@ IF third-party HTTP endpoint -> THEN Firehose + Lambda
 22. **GZIP compression** -> Kinesis Firehose (Firehose writes, not Lambda)
 23. **MQTT messages** -> IoT Core (Kafka or Firehose actions)
 24. **Feature Store streaming** -> Firehose → Online FeatureGroup
+25. **JSON to Parquet** -> Kinesis Firehose (format conversion + Snappy compression)
+26. **Drop duplicates** -> Data Wrangler drop duplicates transform (NOT EMR)
+27. **Z-Score normalization** -> Glue DataBrew (standardization recipe)
+28. **Weather forecasting IoT** -> Timestream + Geospatial ML + DeepAR
+29. **Multi-tenant data quality** -> Glue Data Quality + ML Anomaly Detection
+30. **Avro + Kinesis schema governance** -> Glue Schema Registry
+31. **Audio to features** -> Transcribe + Comprehend (minimal code)
+32. **Visual no-code data prep** -> Glue DataBrew (250+ transformations)
+33. **EDI/AS2 protocol** -> AWS B2B Data Interchange
+34. **Multi-protocol ingestion** -> B2B + API Gateway + Transfer Family + WorkMail
+35. **Agricultural LoRaWAN sensors** -> IoT Core + IoT SiteWise + IoT Events
+36. **Offline vehicle data (4TB+/day)** -> Snowball Edge + DataSync at depot
+37. **High-volume (10K+/min) JSON to Parquet** -> Kinesis Streams + Firehose (dynamic partitioning)
+38. **Disconnected data collection** -> Snowball Edge (on-site collection)
+39. **Feature versioning + time travel** -> Feature Store + EventTime
+40. **Regulatory reproducibility** -> Feature Store Offline + EventTime (audit trail)
+41. **Sub-second streaming features** -> Kinesis + Managed Flink + Feature Store Online
+42. **Streaming quality 1M events/min** -> Kinesis Data Analytics + Glue DQ Rules
+43. **500 features auto-selection** -> SageMaker Processing + RFECV
+44. **Unified catalog 20+ teams** -> Glue Data Catalog + Crawlers + Lake Formation
+45. **Deeply nested JSON (20 levels)** -> Glue DynamicFrames + relationalize()
+46. **Complex JSONPath queries** -> Amazon DocumentDB + Read Replicas
+47. **Columnar analytics 200 columns** -> Parquet + Snappy + 256 MB block
+48. **Multi-source real estate pipeline** -> Glue + DMS + Comprehend
+49. **Sparse data 0.01% density** -> TFRecord + serialize_sparse

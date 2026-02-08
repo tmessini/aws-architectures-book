@@ -196,6 +196,41 @@ flowchart TD
 
 > **Rule:** "Split into 10 parts" → K-fold cross-validation with K=10 (NOT holdout).
 
+## Time Series Cross-Validation Decision
+
+```mermaid
+flowchart TD
+    Start([Time Series CV]) --> Q1{Window type?}
+
+    Q1 -->|Growing training set| EXPANDING[Expanding Window<br/>TimeSeriesSplit]
+    Q1 -->|Fixed training window| SLIDING[Sliding Window<br/>Custom split]
+
+    EXPANDING --> EX_DESC[Split 1: Train 0:100, Test 100:150<br/>Split 2: Train 0:150, Test 150:200<br/>Training grows each fold]
+
+    SLIDING --> SL_DESC[Split 1: Train 0:100, Test 100:150<br/>Split 2: Train 50:150, Test 150:200<br/>Fixed window slides forward]
+
+    Start --> Q2{Seasonal data?}
+    Q2 -->|Yes| COHORT[Cohort Grouping<br/>Same season train/test]
+    Q2 -->|No| STANDARD[Standard<br/>TimeSeriesSplit]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2 question
+    class EXPANDING,SLIDING,COHORT,STANDARD method
+    class EX_DESC,SL_DESC note
+```
+
+> **Rules:**
+> - Expanding window: Training set grows with each fold (sklearn TimeSeriesSplit)
+> - Sliding window: Fixed-size training window moves forward
+> - Seasonal data: Use cohort grouping (same season in train/test)
+> - NEVER use K-Fold for time series (breaks temporal order)
+
 ## Training Job Paths Decision
 
 ```mermaid
@@ -302,6 +337,32 @@ flowchart TD
 | PyTorch/TensorFlow slow | Training Compiler | Graph-level optimization |
 | experiment comparison | SageMaker Experiments | Organized tracking |
 | multi-project tracking | Multiple Experiments | Project isolation |
+| multicollinearity fix | VIF + Polynomial + Ridge + RFE | Complete approach |
+| feature analysis | Data Wrangler VIF + PCA + Lasso | Comprehensive analysis |
+| logarithmic scaling HPO | ScalingType: Logarithmic | Orders of magnitude |
+| early stopping HPO | BestObjectiveNotImproving | Cost savings |
+| time series expanding window | TimeSeriesSplit | Growing training set |
+| time series sliding window | Custom split | Fixed window size |
+| seasonal time series | Cohort grouping | Same season train/test |
+| warm start HPO valid | Same metric + same total HP count | Can swap static/tunable |
+| underperforming HPO jobs | Automatic early stopping | TrainingJobEarlyStoppingType: Auto |
+| 50M+ unique categorical | Feature hashing | Fixed buckets, reduced memory |
+| temporal churn validation | Time Series Split + cohort grouping | Prevents cohort leakage |
+| overfitting diagnosis | Learning curves (train + val) | Identify diverging patterns |
+| high train, low val accuracy | Dropout + L2 regularization | Regularize overfitting |
+| multi-order range 0.0001-0.1 | Logarithmic ScalingType | Efficient wide range search |
+| expensive training + intermediate | Hyperband + Early Stopping + Spot | Resource reallocation |
+| no intermediate metrics + budget | Random/Bayesian + Spot + Checkpointing | Resume from interrupts |
+| multiple architectures HPO | Separate tuning jobs + MaxParallel | Per-architecture optimization |
+| custom libraries + 500GB | Extend DL Container + Pipe Mode | No download delay |
+| medical imaging imbalance | Transfer Learning + Class Weights | Prioritize recall |
+| reduce 6h to 2h training | Distributed Data Parallel + FSx Lustre | High-throughput I/O |
+| custom algorithm metrics | MetricDefinitions + regex | Extract from stdout logs |
+| reproducible training | RandomSeed + deterministic ops | Set framework seeds |
+| insurance fraud leakage | Target leakage investigation | Outcome-derived features |
+| rare event 0.1% features | Aggregated + velocity + interaction | Time-window patterns |
+| quick data exploration | Athena + Data Wrangler | Serverless SQL on S3 |
+| 500 SKU forecasting | Global DeepAR + hierarchical | Cross-category patterns |
 
 ## Elimination Rules
 
@@ -379,6 +440,29 @@ flowchart TD
 | gamma | 0 - 5 | Regularization |
 | min_child_weight | 1 - 10 | Overfitting control |
 
+### Logarithmic Scaling for HPO
+
+> **Rule:** Use logarithmic scaling for continuous parameters that span orders of magnitude.
+
+```json
+{
+  "ContinuousParameterRanges": [
+    {
+      "Name": "learning_rate",
+      "MinValue": "0.0001",
+      "MaxValue": "0.1",
+      "ScalingType": "Logarithmic"
+    }
+  ]
+}
+```
+
+| Scaling Type | Use When |
+|--------------|----------|
+| Linear | Small, uniform range (e.g., 1-10) |
+| Logarithmic | Orders of magnitude (e.g., 0.0001-0.1) |
+| ReverseLogarithmic | Values close to max matter more |
+
 ### Early Stopping Configuration
 
 | Completion Criteria | Use Case |
@@ -386,6 +470,8 @@ flowchart TD
 | `MaxNumberOfTrainingJobs` | Fixed budget of training jobs |
 | `BestObjectiveNotImproving` | Stop when no improvement for N jobs |
 | `TargetObjectiveMetricValue` | Stop when target metric reached |
+
+> **Rule:** Always configure early stopping rule to save costs. Use `BestObjectiveNotImproving` with appropriate threshold.
 
 ```json
 {
@@ -433,6 +519,54 @@ warm_start_config = WarmStartConfig(
     parents=[{"HyperParameterTuningJobName": "parent-job-name"}]
 )
 ```
+
+## Warm Start HPO Rules (CRITICAL)
+
+| Requirement | Valid | Invalid |
+|-------------|-------|---------|
+| Objective metric | SAME as parent | Changed from parent |
+| Total hyperparameters (static + tunable) | SAME count | Added or removed |
+| Swap static ↔ tunable | Allowed | - |
+| Max parent jobs | Up to 5 | - |
+
+> **Warm Start Validity:**
+> - ✅ SAME objective metric (required)
+> - ✅ SAME total HP count (static + tunable)
+> - ✅ CAN swap static ↔ tunable
+> - ❌ INVALID: Add/remove HPs, change metric, multi-algorithm
+> - **TIP:** Add future tunable params as static first
+
+## Automatic Early Stopping in HPO
+
+```mermaid
+flowchart TD
+    Start([HPO Running]) --> Q1{Jobs underperforming?}
+
+    Q1 -->|Yes, clearly bad| AUTO_STOP[Enable Automatic<br/>Early Stopping]
+    Q1 -->|No, all promising| CONTINUE[Let jobs complete]
+
+    AUTO_STOP --> CONFIG[TrainingJobEarlyStoppingType:<br/>Auto]
+
+    AUTO_STOP --> BENEFIT[Benefits:<br/>- Terminates bad jobs<br/>- Reduces compute costs<br/>- No manual monitoring<br/>- Works with any strategy]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class AUTO_STOP,CONTINUE config
+    class CONFIG,BENEFIT note
+```
+
+> **Key Decision:** Underperforming HPO jobs → `TrainingJobEarlyStoppingType: Auto`
+> - Terminates jobs performing worse than others
+> - Works with Bayesian and Random search
+> - ❌ NOT random search (doesn't stop bad jobs)
+> - ❌ NOT reduce parallel jobs (increases wall time)
+> - ❌ NOT manual monitoring (not scalable)
 
 ## Training Data Distribution
 
@@ -668,6 +802,61 @@ lifecycle_config = {
 > - High variance = meaningful signal
 > - Low variance = noise, drop these
 
+## Multicollinearity Advanced Approach
+
+```mermaid
+flowchart TD
+    Start([Multicollinearity]) --> VIF[Calculate VIF<br/>Variance Inflation Factor]
+
+    VIF --> Q1{VIF > 10?}
+    Q1 -->|Yes, high correlation| FIX{Fix approach}
+    Q1 -->|No| OK[No multicollinearity]
+
+    FIX -->|Capture interactions| POLY[Polynomial Features]
+    POLY --> RIDGE[Ridge Regression<br/>L2 regularization]
+    RIDGE --> RFE[Recursive Feature<br/>Elimination]
+
+    RFE --> RESULT[Reduced feature set<br/>No collinearity]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FIX question
+    class VIF,POLY,RIDGE,RFE,RESULT,OK method
+```
+
+> **Rule:** Multicollinearity fix: VIF (detect) → Polynomial (interactions) → Ridge (shrinkage) → RFE (eliminate)
+
+## Data Wrangler Feature Analysis
+
+```mermaid
+flowchart TD
+    Start([Feature Analysis]) --> WRANGLER[Data Wrangler]
+
+    WRANGLER --> VIF_CALC[VIF Analysis<br/>Detect collinearity]
+    WRANGLER --> PCA_ANALYZE[PCA Analysis<br/>Reduce dimensions]
+    WRANGLER --> LASSO[Lasso<br/>Feature selection]
+
+    VIF_CALC --> IDENTIFY[Identify correlated<br/>features]
+    PCA_ANALYZE --> TRANSFORM[Transform to<br/>independent components]
+    LASSO --> SELECT[Select important<br/>features]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class WRANGLER method
+    class VIF_CALC,PCA_ANALYZE,LASSO method
+    class IDENTIFY,TRANSFORM,SELECT note
+```
+
+> **Rule:** Data Wrangler provides VIF + PCA + Lasso for comprehensive feature analysis.
+
 ### Feature Importance
 
 ```python
@@ -703,6 +892,480 @@ Extract from timestamps:
 7. **SHUFFLE DATA** (critical before training!)
 8. Split into train/validation/test
 9. Train model
+
+## Feature Hashing Decision
+
+```mermaid
+flowchart TD
+    Start([High Cardinality<br/>Categorical]) --> Q1{Unique Values?}
+
+    Q1 -->|2-30| ONEHOT[One-Hot Encoding]
+    Q1 -->|30-1000| TARGET[Target Encoding<br/>+ smoothing]
+    Q1 -->|50M+| HASH[Feature Hashing]
+
+    HASH --> CONFIG[Fixed bucket size<br/>100K for 50M IDs]
+    HASH --> BENEFIT[Dramatically<br/>reduces memory]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class ONEHOT,TARGET,HASH method
+    class CONFIG,BENEFIT note
+```
+
+> **Key Decision:** 50M+ unique categorical values → Feature Hashing
+> - Fixed bucket size (e.g., 100K buckets for 50M IDs)
+> - ❌ NOT One-Hot (dimensionality explosion)
+> - ❌ NOT embedding (requires training)
+
+## Temporal Validation with Cohort Grouping Decision
+
+```mermaid
+flowchart TD
+    Start([Temporal Churn<br/>Prediction]) --> SPLIT[Time Series Split<br/>Expanding Windows]
+
+    SPLIT --> COHORT[Group by customer<br/>acquisition cohort]
+    COHORT --> GAP[Gap periods<br/>simulate production lag]
+    GAP --> STRAT[Stratify by churn<br/>within temporal constraints]
+
+    SPLIT --> CRITICAL[Train on PAST<br/>Evaluate on FUTURE]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class SPLIT,COHORT,GAP,STRAT method
+    class CRITICAL note
+```
+
+> **Key Decision:** Temporal data + customer cohorts → Time Series Split + Cohort Grouping
+> - Prevents cohort leakage
+> - Gap periods simulate production lag
+> - ❌ NOT random splits (causes data leakage)
+> - ❌ NOT k-fold (breaks temporal order)
+
+## Hyperparameter ScalingType Decision
+
+```mermaid
+flowchart TD
+    Start([HPO Parameter<br/>Ranges]) --> Q1{Range Span?}
+
+    Q1 -->|Multi-order magnitude<br/>0.0001-0.1| LOG[Logarithmic<br/>ScalingType]
+    Q1 -->|Single order<br/>1-10| LINEAR[Linear<br/>ScalingType]
+    Q1 -->|Let SM decide| AUTO[Auto<br/>ScalingType]
+
+    LOG --> CONFIG[learning_rate<br/>MinValue: 0.0001<br/>MaxValue: 0.1<br/>ScalingType: Logarithmic]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class LOG,LINEAR,AUTO config
+    class CONFIG note
+```
+
+> **Key Decision:** Multi-order magnitude ranges (0.0001-0.1) → Logarithmic ScalingType
+> - ❌ NOT linear (slow convergence for wide ranges)
+> - ❌ NOT grid search (not a SageMaker AMT strategy)
+
+## Hyperband with Cost Reduction Decision
+
+```mermaid
+flowchart TD
+    Start([Expensive Training<br/>+ Intermediate Metrics]) --> HYPERBAND[Hyperband Strategy<br/>+ Early Stopping + Spot]
+
+    HYPERBAND --> FEATURES{Features}
+    FEATURES --> REALLOC[Reallocates resources<br/>to promising configs]
+    FEATURES --> EARLY[Early stopping<br/>kills underperformers]
+    FEATURES --> SPOT[Managed Spot<br/>up to 90% savings]
+    FEATURES --> REQUIRE[Requires intermediate<br/>metrics per epoch]
+
+    HYPERBAND --> CONFIG[max_runtime +<br/>max_wait_time for Spot]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class HYPERBAND config
+    class REALLOC,EARLY,SPOT,REQUIRE,CONFIG note
+```
+
+> **Key Decision:** Expensive training + intermediate metrics → Hyperband + Early Stopping + Spot
+> - ❌ NOT Hyperband without intermediate metrics (won't work)
+> - ❌ NOT random search alone (no resource reallocation)
+
+## Cost Reduction Without Intermediate Metrics Decision
+
+```mermaid
+flowchart TD
+    Start([Custom Algo<br/>No Intermediate Metrics]) --> STRATEGY[Random/Bayesian<br/>+ Spot + Checkpointing]
+
+    STRATEGY --> FEATURES{Features}
+    FEATURES --> NO_HYPER[No Hyperband<br/>no intermediate metrics]
+    FEATURES --> SEARCH[Random or Bayesian<br/>optimization]
+    FEATURES --> SPOT[Managed Spot<br/>cost savings]
+    FEATURES --> CHECKPOINT[Checkpointing<br/>resume from interrupts]
+    FEATURES --> LIMIT[Limit MaxTrainingJobs<br/>for budget]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class STRATEGY config
+    class NO_HYPER,SEARCH,SPOT,CHECKPOINT,LIMIT note
+```
+
+> **Key Decision:** No intermediate metrics + limited budget → Random/Bayesian + Spot + Checkpointing
+> - Checkpointing handles Spot interruptions
+> - Limit max training jobs for budget control
+
+## Multiple Architecture HPO Decision
+
+```mermaid
+flowchart TD
+    Start([20 Configs x<br/>5 Architectures]) --> MULTI[Multiple HPO Jobs<br/>+ MaxParallelTrainingJobs]
+
+    MULTI --> APPROACH{Approach}
+    APPROACH --> SEPARATE[Separate tuning job<br/>per architecture]
+    APPROACH --> PARALLEL[MaxParallelTrainingJobs<br/>per account]
+    APPROACH --> LIMITS[Respect region/account<br/>limits]
+
+    MULTI --> BUILTIN[SageMaker built-in<br/>parallelization]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class APPROACH question
+    class MULTI config
+    class SEPARATE,PARALLEL,LIMITS,BUILTIN note
+```
+
+> **Key Decision:** Multiple architectures → Separate HPO jobs + MaxParallelTrainingJobs
+> - One tuning job per architecture
+> - ❌ NOT single multi-algorithm HPO with warm start
+
+## Custom Container with Pipe Mode Decision
+
+```mermaid
+flowchart TD
+    Start([Custom Libraries<br/>+ 500GB Sequential]) --> CONTAINER[Extend DL Container<br/>+ Pipe Mode]
+
+    CONTAINER --> CONFIG{Configuration}
+    CONFIG --> EXTEND[Extend pre-built<br/>keeps SM integration]
+    CONFIG --> LIBRARIES[Add system libraries<br/>via Dockerfile]
+    CONFIG --> PIPE[Pipe mode<br/>stream from S3]
+    CONFIG --> ENTRYPOINT[Train entrypoint<br/>proper execution]
+
+    CONTAINER --> BENEFIT[No download delay<br/>for 500GB]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class CONTAINER config
+    class EXTEND,LIBRARIES,PIPE,ENTRYPOINT,BENEFIT note
+```
+
+> **Key Decision:** Custom libraries + large sequential data → Extend DL Container + Pipe Mode
+> - ❌ NOT File mode (500GB download delay)
+> - ❌ NOT Lambda (15-min timeout, 10GB memory)
+
+## Medical Imaging with Class Imbalance Decision
+
+```mermaid
+flowchart TD
+    Start([X-ray Classification<br/>Recall Priority]) --> APPROACH[Image Classification<br/>+ Transfer Learning<br/>+ Class Weights]
+
+    APPROACH --> FEATURES{Features}
+    FEATURES --> TRANSFER[Transfer learning<br/>pre-trained weights]
+    FEATURES --> WEIGHTS[Class weights<br/>for imbalance]
+    FEATURES --> RECALL[Prioritize recall<br/>for abnormal]
+    FEATURES --> EXPLAIN[GradCAM for<br/>visual explanations]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class APPROACH config
+    class TRANSFER,WEIGHTS,RECALL,EXPLAIN note
+```
+
+> **Key Decision:** Medical imaging + class imbalance → Image Classification + Transfer Learning + Class Weights
+> - Prioritize recall for abnormal cases
+> - GradCAM for explainability
+
+## Distributed Training with FSx Decision
+
+```mermaid
+flowchart TD
+    Start([6h Training<br/>→ less than 2h]) --> DISTRIBUTED[Distributed Data Parallel<br/>+ FSx for Lustre]
+
+    DISTRIBUTED --> CONFIG{Configuration}
+    CONFIG --> INSTANCES[4x instances<br/>near-linear scaling]
+    CONFIG --> FSX[FSx for Lustre<br/>high-throughput I/O]
+    CONFIG --> TIME[~1.5h training<br/>75% reduction]
+
+    DISTRIBUTED --> PREVENT[Prevents data loading<br/>bottlenecks]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class DISTRIBUTED config
+    class INSTANCES,FSX,TIME,PREVENT note
+```
+
+> **Key Decision:** Reduce 6h to less than 2h + 500GB → Distributed Data Parallel + FSx Lustre
+> - Near-linear scaling with 4x instances
+> - ❌ NOT single large instance (I/O bottleneck)
+
+## MetricDefinitions Regex Decision
+
+```mermaid
+flowchart TD
+    Start([Custom Training<br/>Metric Extraction]) --> REGEX[MetricDefinitions<br/>with Regex Patterns]
+
+    REGEX --> CONFIG{Configuration}
+    CONFIG --> NAME[Name: metric identifier]
+    CONFIG --> PATTERN[Regex: pattern to<br/>extract from logs]
+    CONFIG --> STDOUT[Algorithm prints<br/>metrics to stdout]
+    CONFIG --> CAPTURE[Capture group<br/>extracts value]
+
+    REGEX --> EXAMPLE["Regex: 'loss = ([0-9.]+)'<br/>Matches: 'loss = 0.123'"]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class REGEX config
+    class NAME,PATTERN,STDOUT,CAPTURE,EXAMPLE note
+```
+
+> **Key Decision:** Custom algorithm metric tracking → MetricDefinitions with regex
+> - Algorithm prints metrics to stdout
+> - Regex captures values for CloudWatch
+> - Required for HPO with custom algorithms
+
+## RandomSeed Reproducibility Decision
+
+```mermaid
+flowchart TD
+    Start([Reproducible<br/>Training Results]) --> SEED[RandomSeed +<br/>Controlled Environment]
+
+    SEED --> CONFIG{Configuration}
+    CONFIG --> SETSEED[Set RandomSeed<br/>hyperparameter]
+    CONFIG --> FRAMEWORK[Framework-specific<br/>seed setting]
+    CONFIG --> DETERMINISTIC[Enable deterministic<br/>operations where available]
+    CONFIG --> DOCUMENT[Document seed<br/>values used]
+
+    SEED --> BENEFIT[Reproducible experiments<br/>for comparison]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class SEED config
+    class SETSEED,FRAMEWORK,DETERMINISTIC,DOCUMENT,BENEFIT note
+```
+
+> **Key Decision:** Reproducible training → RandomSeed + deterministic operations
+> - Set both SageMaker and framework seeds
+> - ❌ NOT reproducible without explicit seeds
+
+## Insurance Fraud Target Leakage Decision
+
+```mermaid
+flowchart TD
+    Start([Fraud Model<br/>Suspicious Performance]) --> LEAKAGE[Target Leakage<br/>Investigation]
+
+    LEAKAGE --> CHECK{Check for}
+    CHECK --> OUTCOME[Outcome-derived<br/>features]
+    CHECK --> FUTURE[Future information<br/>in features]
+    CHECK --> DERIVED[Settlement amount<br/>known only after fraud]
+    CHECK --> TIMING[Check feature<br/>availability at prediction]
+
+    LEAKAGE --> FIX[Remove leaked<br/>features, retrain]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CHECK question
+    class LEAKAGE method
+    class OUTCOME,FUTURE,DERIVED,TIMING,FIX note
+```
+
+> **Key Decision:** Suspiciously high performance → Check for target leakage
+> - Features derived from outcome variable
+> - ❌ NOT available at prediction time
+
+## Rare Event Feature Engineering Decision
+
+```mermaid
+flowchart TD
+    Start([0.1% Event Rate<br/>Feature Engineering]) --> FEATURES[Aggregated + Time<br/>+ Interaction Features]
+
+    FEATURES --> CONFIG{Features}
+    CONFIG --> AGG[Aggregated features<br/>over time windows]
+    CONFIG --> VELOCITY[Velocity features<br/>rate of change]
+    CONFIG --> INTERACT[Interaction features<br/>between variables]
+    CONFIG --> IMBALANCE[Handle class imbalance<br/>in training]
+
+    FEATURES --> APPROACH[Feature Store +<br/>Processing job]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class FEATURES method
+    class AGG,VELOCITY,INTERACT,IMBALANCE,APPROACH note
+```
+
+> **Key Decision:** Rare event detection features → Aggregated + velocity + interaction
+> - Time-window aggregations capture patterns
+> - Velocity features detect abnormal rates
+
+## Exploratory Analysis with Athena Decision
+
+```mermaid
+flowchart TD
+    Start([Quick Exploratory<br/>Data Analysis]) --> ATHENA[Athena +<br/>Data Wrangler]
+
+    ATHENA --> CONFIG{Configuration}
+    CONFIG --> QUERY[SQL queries<br/>on S3 data]
+    CONFIG --> NOINFRA[No infrastructure<br/>to manage]
+    CONFIG --> VISUAL[Data Wrangler<br/>for visualization]
+    CONFIG --> SAMPLE[Sample data<br/>for quick insights]
+
+    ATHENA --> RESULT[Rapid data<br/>exploration]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class ATHENA service
+    class QUERY,NOINFRA,VISUAL,SAMPLE,RESULT note
+```
+
+> **Key Decision:** Quick data exploration → Athena + Data Wrangler
+> - Serverless SQL on S3
+> - ❌ NOT spin up EMR for simple exploration
+
+## Retail Forecasting Global Model Decision
+
+```mermaid
+flowchart TD
+    Start([500 SKUs<br/>Category Forecasting]) --> GLOBAL[Global Model +<br/>Hierarchical Reconciliation]
+
+    GLOBAL --> CONFIG{Configuration}
+    CONFIG --> SINGLE[Single DeepAR<br/>across all SKUs]
+    CONFIG --> CATEGORY[Category as<br/>categorical feature]
+    CONFIG --> HIERARCHY[Hierarchical<br/>reconciliation]
+    CONFIG --> CROSS[Cross-category<br/>pattern learning]
+
+    GLOBAL --> BENEFIT[Better than 500<br/>separate models]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class GLOBAL method
+    class SINGLE,CATEGORY,HIERARCHY,CROSS,BENEFIT note
+```
+
+> **Key Decision:** Multi-SKU forecasting → Global DeepAR + hierarchical reconciliation
+> - Single model learns cross-category patterns
+> - ❌ NOT separate model per SKU (loses shared patterns)
+
+## Overfitting Diagnosis Decision
+
+```mermaid
+flowchart TD
+    Start([High Train<br/>Low Validation]) --> CURVES[Learning Curves<br/>Plot BOTH metrics]
+
+    CURVES --> ANALYZE{Curve Pattern?}
+    ANALYZE -->|Diverging| OVERFIT[Overfitting<br/>Regularize]
+    ANALYZE -->|Plateauing| UNDERFIT[Underfitting<br/>More capacity]
+
+    OVERFIT --> FIX1[Dropout<br/>L2 Regularization]
+    UNDERFIT --> FIX2[More features<br/>Deeper model]
+
+    CURVES --> NOTE[Plot train + val vs<br/>dataset size + epochs]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class ANALYZE question
+    class CURVES,OVERFIT,UNDERFIT,FIX1,FIX2 method
+    class NOTE note
+```
+
+> **Key Decision:** 95% train / 76% validation accuracy → Learning Curves
+> - Plot BOTH train and validation metrics
+> - Diverging = overfitting → regularization
+> - ❌ NOT validation-only plot (misses diagnosis)
 
 ## Critical Don'ts
 
@@ -762,3 +1425,23 @@ Extract from timestamps:
 23. **Notebook cost optimization** -> Lifecycle Configuration (stop/start, not terminate)
 24. **XGBoost tuning** -> Set RANGES (not values), MAXIMIZE auc
 25. **Multicollinearity** -> PCA (drop LOW variance components)
+26. **Multicollinearity advanced** -> VIF + Polynomial + Ridge + RFE
+27. **Feature analysis** -> Data Wrangler (VIF + PCA + Lasso)
+28. **Logarithmic scaling HPO** -> For parameters spanning orders of magnitude
+29. **Early stopping HPO** -> BestObjectiveNotImproving (cost savings)
+30. **Time series expanding window** -> sklearn TimeSeriesSplit (growing training)
+31. **Time series sliding window** -> Custom fixed-size window
+32. **Seasonal time series** -> Cohort grouping (same season in train/test)
+33. **Warm start HPO valid** -> Same objective metric + same total HP count
+34. **Underperforming HPO jobs** -> Automatic early stopping (TrainingJobEarlyStoppingType: Auto)
+35. **50M+ categorical values** -> Feature Hashing (fixed buckets, reduced memory)
+36. **Temporal churn validation** -> Time Series Split + Cohort Grouping
+37. **Overfitting diagnosis** -> Learning Curves (plot BOTH train + validation)
+38. **High train / low val accuracy** -> Dropout + L2 regularization
+39. **Multi-order ranges (0.0001-0.1)** -> Logarithmic ScalingType
+40. **Expensive training + intermediate metrics** -> Hyperband + Early Stopping + Spot
+41. **No intermediate metrics + budget** -> Random/Bayesian + Spot + Checkpointing
+42. **Multiple architectures HPO** -> Separate tuning jobs + MaxParallelTrainingJobs
+43. **Custom libraries + 500GB sequential** -> Extend DL Container + Pipe Mode
+44. **Medical imaging + class imbalance** -> Transfer Learning + Class Weights + GradCAM
+45. **Reduce 6h to 2h training** -> Distributed Data Parallel + FSx Lustre

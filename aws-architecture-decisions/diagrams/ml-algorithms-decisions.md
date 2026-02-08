@@ -114,6 +114,399 @@ flowchart TD
     class NOTE1,NOTE2,NOTE3 note
 ```
 
+## Time Series Seasonal Decomposition Decision
+
+```mermaid
+flowchart TD
+    Start([Time Series<br/>Analysis]) --> Q1{Analysis Type?}
+
+    Q1 -->|Seasonal patterns| DECOMP[Seasonal Trend<br/>Decomposition]
+    Q1 -->|Anomaly detection| COMBO[Decomposition +<br/>Anomaly Detection]
+    Q1 -->|Forecasting| DEEPAR[DeepAR]
+
+    DECOMP --> WRANGLER[Data Wrangler<br/>Time Series Transforms]
+    COMBO --> RESIDUAL[Residual Analysis<br/>Std Dev Threshold]
+
+    WRANGLER --> COMPONENTS[Trend + Seasonal<br/>+ Residual]
+    RESIDUAL --> ANOMALY[Flag points beyond<br/>threshold as anomalies]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class DECOMP,COMBO,DEEPAR,WRANGLER method
+    class COMPONENTS,RESIDUAL,ANOMALY note
+```
+
+> **Key Decision:** Time series + seasonal patterns + anomalies → Data Wrangler Seasonal Decomposition + Residual Analysis
+> - Separates trend, seasonal, residual components
+> - Anomaly = residual beyond std dev threshold
+> - ❌ NOT RCF alone (misses seasonal context)
+
+## Product Co-Occurrence (Frequently Bought Together) Decision
+
+```mermaid
+flowchart TD
+    Start([Shopping Cart<br/>Co-Occurrence]) --> OBJ2VEC[Object2Vec<br/>Product Pair Embeddings]
+
+    OBJ2VEC --> FEATURES{Features}
+    FEATURES --> EMBEDDINGS[Learns product<br/>embeddings]
+    FEATURES --> PATTERNS[Co-occurrence patterns<br/>in carts]
+    FEATURES --> RELATIONS[Item-to-item<br/>relationships]
+
+    OBJ2VEC --> OUTPUT[Similar products<br/>in vector space]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class OBJ2VEC algorithm
+    class EMBEDDINGS,PATTERNS,RELATIONS,OUTPUT note
+```
+
+> **Key Decision:** Product co-occurrence (frequently bought together) → Object2Vec
+> - Learns product pair embeddings
+> - ❌ NOT Factorization Machines (user-item, not item-item pairs)
+
+## Emotion Detection from Audio Decision
+
+```mermaid
+flowchart TD
+    Start([Call Recording<br/>Emotion Detection]) --> PIPELINE[Transcribe<br/>+ BlazingText]
+
+    PIPELINE --> TRANSCRIBE[Amazon Transcribe<br/>handles accents + noise]
+    TRANSCRIBE --> BLAZING[BlazingText<br/>text classification]
+
+    PIPELINE --> FLOW[audio → text<br/>→ emotion class]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class PIPELINE,TRANSCRIBE,BLAZING algorithm
+    class FLOW note
+```
+
+> **Key Decision:** Audio emotion classification → Transcribe + BlazingText
+> - Transcribe handles accents and noise
+> - BlazingText for text classification
+
+## Graph Data with Neptune ML Decision
+
+```mermaid
+flowchart TD
+    Start([10M Nodes<br/>100M Edges]) --> NEPTUNE[Amazon Neptune ML<br/>+ Deep Graph Library]
+
+    NEPTUNE --> FEATURES{Features}
+    FEATURES --> AUTO[Automated graph<br/>embedding generation]
+    FEATURES --> GNN[Graph Neural Networks<br/>GNNs]
+    FEATURES --> COMBINED[Captures node features<br/>+ structure]
+
+    NEPTUNE --> TIME[Hours instead<br/>of weeks]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class NEPTUNE algorithm
+    class AUTO,GNN,COMBINED,TIME note
+```
+
+> **Key Decision:** Large graph embeddings (10M+ nodes) → Neptune ML + DGL
+> - Automated graph neural network training
+> - ❌ NOT manual graph features (weeks of work)
+
+## Multi-Location Demand Forecasting Decision
+
+```mermaid
+flowchart TD
+    Start([500 Warehouses<br/>Related Locations]) --> DEEPAR[DeepAR<br/>Each Location = Series]
+
+    DEEPAR --> FEATURES{Features}
+    FEATURES --> MULTI[Handles multiple<br/>related time series]
+    FEATURES --> LEARN[Learns across all<br/>500 locations]
+    FEATURES --> PATTERNS[Captures local +<br/>global patterns]
+    FEATURES --> SEASONAL[Automatic complex<br/>seasonality]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class DEEPAR algorithm
+    class MULTI,LEARN,PATTERNS,SEASONAL note
+```
+
+> **Key Decision:** Multi-location demand forecasting → DeepAR (each location as series)
+> - Learns cross-location patterns
+
+## Electricity Forecasting Decision
+
+```mermaid
+flowchart TD
+    Start([Hourly Electricity<br/>+ Weather + Holidays]) --> DEEPAR[DeepAR + Dynamic<br/>+ Categorical Features]
+
+    DEEPAR --> FEATURES{Features}
+    FEATURES --> HOURLY[Hourly granularity<br/>for 24h forecast]
+    FEATURES --> DYNAMIC[Dynamic features<br/>weather, calendar]
+    FEATURES --> CATEGORICAL[Categorical features<br/>special events]
+
+    DEEPAR --> OUTPUT[Captures seasonality<br/>+ demand spikes]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class DEEPAR algorithm
+    class HOURLY,DYNAMIC,CATEGORICAL,OUTPUT note
+```
+
+> **Key Decision:** Electricity + weather + holidays → DeepAR + dynamic/categorical features
+> - Dynamic features for time-varying inputs
+> - Categorical for event classification
+
+## Crop Yield Prediction Decision
+
+```mermaid
+flowchart TD
+    Start([Time Series + Static<br/>Weather + Soil]) --> TWOSTAGE[DeepAR + XGBoost<br/>Two-Stage]
+
+    TWOSTAGE --> STAGE1[DeepAR<br/>weather + yield time series]
+    STAGE1 --> STAGE2[XGBoost<br/>combine temporal + static]
+
+    TWOSTAGE --> BENEFIT[Leverages each<br/>algorithm's strengths]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class TWOSTAGE,STAGE1,STAGE2 algorithm
+    class BENEFIT note
+```
+
+> **Key Decision:** Multi-modal (time series + static) → DeepAR (temporal) + XGBoost (combine)
+> - Two-stage approach leverages each algorithm's strengths
+
+## Text to Semantic Features Decision
+
+```mermaid
+flowchart TD
+    Start([Product Descriptions<br/>to Numeric Features]) --> BLAZING[BlazingText Word2Vec<br/>+ Average Embeddings]
+
+    BLAZING --> FEATURES{Features}
+    FEATURES --> WORD2VEC[Word2Vec: dense<br/>semantic embeddings]
+    FEATURES --> DIMENSIONS[100-300 dimensions<br/>manageable size]
+    FEATURES --> AVERAGE[Average embeddings<br/>→ fixed-size vector]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class BLAZING algorithm
+    class WORD2VEC,DIMENSIONS,AVERAGE note
+```
+
+> **Key Decision:** Text to semantic numeric features → BlazingText Word2Vec + averaging
+> - Fixed-size vector output
+
+## Cost-Sensitive Predictive Maintenance Decision
+
+```mermaid
+flowchart TD
+    Start([Sensor Time Series<br/>0.5% Failure Rate]) --> APPROACH[Time Series Classification<br/>+ Cost-Sensitive Learning]
+
+    APPROACH --> FEATURES{Features}
+    FEATURES --> SLIDING[Sliding windows<br/>temporal patterns]
+    FEATURES --> COSTSENS[Cost-sensitive<br/>penalize missed failures]
+    FEATURES --> IMBALANCE[Handles 0.5%<br/>class imbalance]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class APPROACH algorithm
+    class SLIDING,COSTSENS,IMBALANCE note
+```
+
+> **Key Decision:** Rare failures + sensor time series → Time Series Classification + Cost-Sensitive
+> - Cost-sensitive learning penalizes missed failures
+> - ❌ NOT classification (use DeepAR for forecasting)
+
+## Customer Lifetime Value Decision
+
+```mermaid
+flowchart TD
+    Start([CLV Prediction<br/>Churn + Revenue]) --> COMBINED[Survival Analysis<br/>+ Regression]
+
+    COMBINED --> SURVIVAL[Survival analysis<br/>time-to-churn]
+    SURVIVAL --> CENSORED[Handles censored data<br/>active users]
+    COMBINED --> REGRESSION[Regression<br/>predict monthly revenue]
+
+    COMBINED --> CLV[CLV = integrate revenue<br/>over lifetime]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMBINED,SURVIVAL,REGRESSION algorithm
+    class CENSORED,CLV note
+```
+
+> **Key Decision:** Customer Lifetime Value → Survival Analysis + Regression
+> - Survival for time-to-churn (handles censored data)
+> - Regression for revenue prediction
+
+## Real-Time Personalized Playlists Decision
+
+```mermaid
+flowchart TD
+    Start([Millions Events/Min<br/>Adaptive Recs]) --> PERSONALIZE[Personalize + Event Tracker<br/>+ Kinesis + Lambda]
+
+    PERSONALIZE --> COMPONENTS{Components}
+    COMPONENTS --> TRACKER[Event tracker<br/>real-time adaptation]
+    COMPONENTS --> KINESIS[Kinesis<br/>high-volume streaming]
+    COMPONENTS --> LAMBDA[Lambda → PutEvents API]
+    COMPONENTS --> RECIPE[User-Personalization<br/>recipe]
+
+    PERSONALIZE --> API[GetRecommendations<br/>API]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PERSONALIZE service
+    class TRACKER,KINESIS,LAMBDA,RECIPE,API note
+```
+
+> **Key Decision:** Millions events/min + real-time adaptation → Personalize + Event Tracker + Kinesis
+> - ❌ NOT Neptune graph (use Personalize for ML-based recs)
+
+## K-Means Player Matchmaking Decision
+
+```mermaid
+flowchart TD
+    Start([Gaming Player<br/>Matchmaking]) --> KMEANS[K-Means +<br/>Real-Time Lookup]
+
+    KMEANS --> CONFIG{Configuration}
+    CONFIG --> FEATURES[Player skill features<br/>win rate, level, etc.]
+    CONFIG --> CLUSTERS[Cluster similar<br/>skill players]
+    CONFIG --> REALTIME[Real-time cluster<br/>assignment for matching]
+    CONFIG --> UPDATE[Periodic model<br/>retraining]
+
+    KMEANS --> ENDPOINT[Low-latency<br/>inference endpoint]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class KMEANS algorithm
+    class FEATURES,CLUSTERS,REALTIME,UPDATE,ENDPOINT note
+```
+
+> **Key Decision:** Player skill matchmaking → K-Means clustering
+> - Group similar skill players
+> - Real-time cluster lookup for matching
+
+## Multi-Topic Email Classification Decision
+
+```mermaid
+flowchart TD
+    Start([Multiple Topics<br/>+ Resolution Time]) --> COMBINED[Comprehend Multi-Label<br/>+ Regression]
+
+    COMBINED --> COMPREHEND[Comprehend<br/>multi-label classification]
+    COMPREHEND --> TOPICS[Emails can have<br/>multiple topics]
+    COMBINED --> REGRESSION[Separate regression<br/>for resolution time]
+    REGRESSION --> FEATURES[Topics as features<br/>for time prediction]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMBINED,COMPREHEND,REGRESSION algorithm
+    class TOPICS,FEATURES note
+```
+
+> **Key Decision:** Multi-topic emails + resolution time → Comprehend multi-label + Regression
+> - Topics as features for time prediction
+
+## Churn Prediction Decision
+
+```mermaid
+flowchart TD
+    Start([Churn Prediction]) --> Q1{Data Characteristics?}
+
+    Q1 -->|Mixed types<br/>numeric + categorical| XGBOOST[XGBoost]
+    Q1 -->|Class imbalance| XGBOOST
+    Q1 -->|Need interpretability| Q2{Accuracy trade-off?}
+
+    Q2 -->|Accept lower accuracy| LINEAR[Linear Learner]
+    Q2 -->|Need both| XGBOOST_SHAP[XGBoost + SHAP]
+
+    XGBOOST --> CONFIG{Configuration}
+    CONFIG --> SCALE[scale_pos_weight<br/>for imbalance]
+    CONFIG --> IMPORTANCE[Feature importance<br/>rankings]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef config fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2,CONFIG question
+    class XGBOOST,LINEAR,XGBOOST_SHAP algorithm
+    class SCALE,IMPORTANCE config
+```
+
+> **Key Decision:** Churn prediction with mixed features → XGBoost
+> - Handles numeric + categorical together
+> - scale_pos_weight for class imbalance
+> - Feature importance for insights
+> - ❌ NOT Linear Learner alone (lower accuracy)
+
 ## Computer Vision Decision
 
 ```mermaid
@@ -147,6 +540,78 @@ flowchart TD
     class AUGMENT,TRAIN config
 ```
 
+## Image Classification Explainability Decision
+
+```mermaid
+flowchart TD
+    Start([Explain Image<br/>Predictions]) --> Q1{Explanation Need?}
+
+    Q1 -->|Understand misclassifications| GRAD[Gradient-based<br/>Attribution]
+    Q1 -->|Feature importance| SHAP_IMG[SHAP for images]
+
+    GRAD --> METHODS{Method}
+    METHODS -->|CNN layers| GRADCAM[GradCAM<br/>Class Activation Maps]
+    METHODS -->|Input attribution| IG[Integrated Gradients<br/>Baseline comparison]
+
+    GRADCAM --> OUTPUT1[Saliency maps<br/>Important regions]
+    IG --> OUTPUT2[Pixel-level<br/>importance scores]
+
+    GRAD --> NOTE[Local spatial explanations<br/>Per-image basis]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,METHODS question
+    class GRAD,GRADCAM,IG,SHAP_IMG method
+    class OUTPUT1,OUTPUT2,NOTE note
+```
+
+> **Key Decision:** Image misclassification analysis → Gradient-based attribution (GradCAM/Integrated Gradients)
+> - Creates saliency maps showing important pixels
+> - Local, spatial explanations per image
+> - ❌ NOT SHAP alone (designed for tabular)
+> - ❌ NOT Clarify (post-training tabular explainability)
+
+## Reinforcement Learning Decision
+
+```mermaid
+flowchart TD
+    Start([Dynamic Optimization]) --> Q1{Optimization Type?}
+
+    Q1 -->|Route/path optimization| RL[Reinforcement Learning<br/>SageMaker RL]
+    Q1 -->|Resource allocation| RL
+    Q1 -->|Sequential decisions| RL
+
+    RL --> FRAMEWORK{Framework}
+    FRAMEWORK -->|Multi-agent| RAY[Ray RLlib<br/>Fleet optimization]
+    FRAMEWORK -->|Single agent| COACH[RL Coach]
+
+    RAY --> USE_CASES[Fleet routing<br/>Warehouse robots<br/>Game AI]
+
+    RL --> BENEFIT[Real-time adaptation<br/>Learns from environment]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FRAMEWORK question
+    class RL,RAY,COACH algorithm
+    class USE_CASES,BENEFIT note
+```
+
+> **Key Decision:** Route optimization + real-time adaptation → SageMaker RL with Ray RLlib
+> - Sequential decision-making
+> - Multi-agent for fleet optimization
+> - ❌ NOT static optimization (cannot adapt)
+> - ❌ NOT supervised learning (no labeled optimal paths)
+
 ## Recommendation System Decision
 
 ```mermaid
@@ -157,9 +622,11 @@ flowchart TD
     Q1 -->|User-item interactions| FM[Factorization Machines]
     Q1 -->|Collaborative filtering| FM
     Q1 -->|Content-based| BLAZING[BlazingText<br/>Word2Vec mode]
+    Q1 -->|Real-time personalized| PERSONALIZE[Amazon Personalize]
 
     KNN --> KNN_USE[Similar items<br/>Customers also viewed]
     FM --> FM_USE[Personalized recs<br/>For you sections]
+    PERSONALIZE --> P_USE[Real-time adaptation<br/>User-Personalization recipe]
 
     FM --> Q2{Data sparsity?}
     Q2 -->|High| FM_SPARSE[FM handles sparse<br/>matrices well]
@@ -173,9 +640,42 @@ flowchart TD
 
     class Start start
     class Q1,Q2 question
-    class KNN,FM,BLAZING algorithm
-    class KNN_USE,FM_USE,FM_SPARSE,FM_DENSE use
+    class KNN,FM,BLAZING,PERSONALIZE algorithm
+    class KNN_USE,FM_USE,FM_SPARSE,FM_DENSE,P_USE use
 ```
+
+## Amazon Personalize Decision
+
+```mermaid
+flowchart TD
+    Start([Real-Time Recs]) --> PERSONALIZE[Amazon Personalize]
+
+    PERSONALIZE --> RECIPE{Recipe}
+    RECIPE -->|User personalization| USER_P[User-Personalization<br/>Adapts to behavior]
+    RECIPE -->|Similar items| SIMS[SIMS recipe]
+    RECIPE -->|Popularity| POP[Popularity-Count]
+
+    USER_P --> FEATURES{Features}
+    FEATURES -->|Real-time events| TRACKER[Event Tracker<br/>Stream interactions]
+    FEATURES -->|Get recs| API[GetRecommendations<br/>API]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class RECIPE,FEATURES question
+    class PERSONALIZE,USER_P,SIMS,POP service
+    class TRACKER,API note
+```
+
+> **Key Decision:** Real-time personalized recommendations → Amazon Personalize
+> - User-Personalization recipe + Event Tracker
+> - ❌ NOT SageMaker + ElastiCache (no real-time adaptation)
+> - ❌ NOT Forecast (time-series, not personalization)
+> - ❌ NOT rule-based (no learning from behavior)
 
 ## NLP Algorithm Decision
 
@@ -264,6 +764,31 @@ flowchart TD
 | voice recognition, translation | Sequence-to-Sequence | Encoder-decoder architecture |
 | content moderation | Comprehend or Rekognition | Text or image moderation |
 | multi-language entity recognition | Comprehend | Supports 12+ languages |
+| tabular classification | XGBoost | BEST for structured data |
+| prediction intervals, uncertainty | XGBoost quantile regression | reg:quantileerror objective |
+| real-time personalized recommendations | Amazon Personalize | User-Personalization + Event Tracker |
+| text summarization, articles to summaries | Sequence-to-Sequence | Generates text (NOT NTM/Object2Vec) |
+| multi-label classification, categorize + flag | BlazingText multi-label | Single model, multiple labels |
+| user-product embeddings, pair embeddings | Object2Vec | Dense embeddings from pairs |
+| customer segmentation, no predefined categories | K-Means + PCA | Discover natural segments |
+| sensor time series, predictive maintenance | Random Cut Forest | Detects novel failure patterns |
+| loan default, regulatory interpretability | Linear Learner or XGBoost + SHAP | Explainable predictions |
+| image misclassification analysis | GradCAM / Integrated Gradients | Saliency maps, pixel importance |
+| route optimization, real-time adaptation | Reinforcement Learning (Ray RLlib) | Sequential decisions, multi-agent |
+| churn prediction, mixed features | XGBoost + scale_pos_weight | Handles imbalance + mixed types |
+| time series seasonal patterns | Data Wrangler Decomposition | Trend + Seasonal + Residual |
+| fleet optimization, warehouse robots | SageMaker RL | Multi-agent learning |
+| frequently bought together | Object2Vec product pairs | Item-item co-occurrence embeddings |
+| call recording emotion | Transcribe + BlazingText | Audio → text → classify |
+| graph embeddings 10M+ nodes | Neptune ML + DGL | Automated GNN training |
+| multi-location demand forecast | DeepAR (each location = series) | Cross-location patterns |
+| electricity + weather + holidays | DeepAR + dynamic/categorical | Time-varying + event inputs |
+| crop yield multi-modal | DeepAR + XGBoost two-stage | Temporal + static combined |
+| text to semantic features | BlazingText Word2Vec + average | Fixed-size embeddings |
+| predictive maintenance 0.5% | Time Series Classification + Cost-Sensitive | Penalize missed failures |
+| customer lifetime value | Survival Analysis + Regression | Churn + revenue combined |
+| millions events/min playlists | Personalize + Event Tracker + Kinesis | Real-time adaptation |
+| multi-topic email + time | Comprehend multi-label + Regression | Topics as features |
 
 ## Elimination Rules
 
@@ -387,6 +912,40 @@ flowchart TD
 7. **Mistake:** Using Rekognition for document text extraction
    **Correct:** Use Textract for document OCR and form extraction
 
+## XGBoost Algorithm Selection
+
+```mermaid
+flowchart TD
+    Start([XGBoost Use Case]) --> Q1{Problem type?}
+
+    Q1 -->|Tabular classification| TABULAR[XGBoost<br/>BEST for tabular]
+    Q1 -->|Regression| REG[XGBoost<br/>reg:squarederror]
+    Q1 -->|Uncertainty estimation| QUANTILE[XGBoost<br/>Quantile Regression]
+
+    TABULAR --> TAB_OBJ{Classes?}
+    TAB_OBJ -->|Binary| BINARY[binary:logistic]
+    TAB_OBJ -->|Multi-class| MULTI[multi:softmax]
+
+    QUANTILE --> Q_CONFIG[objective: reg:quantileerror<br/>quantile_alpha: 0.5]
+    QUANTILE --> Q_USE[Prediction intervals<br/>Uncertainty bounds]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,TAB_OBJ question
+    class TABULAR,REG,QUANTILE,BINARY,MULTI algorithm
+    class Q_CONFIG,Q_USE note
+```
+
+> **Rules:**
+> - Tabular classification → XGBoost (BEST algorithm for structured data)
+> - Uncertainty/prediction intervals → XGBoost quantile regression
+> - Quantile regression: `objective: reg:quantileerror`, `quantile_alpha: 0.5`
+
 ## XGBoost Hyperparameters Quick Reference
 
 | Objective | Use Case |
@@ -396,6 +955,197 @@ flowchart TD
 | `multi:softprob` | Multi-class classification (probabilities) |
 | `reg:squarederror` | Regression |
 | `reg:logistic` | Logistic regression for regression |
+| `reg:quantileerror` | Quantile regression (prediction intervals) |
+
+## Sequence-to-Sequence Decision
+
+```mermaid
+flowchart TD
+    Start([Text Generation]) --> Q1{Task?}
+
+    Q1 -->|Summarization| SEQ2SEQ[Sequence-to-Sequence<br/>Encoder-Decoder]
+    Q1 -->|Translation| SEQ2SEQ
+    Q1 -->|Voice recognition| SEQ2SEQ
+
+    SEQ2SEQ --> ARCH[Architecture:<br/>Encoder + Decoder<br/>+ Attention]
+    SEQ2SEQ --> USE[Generates NEW text<br/>from input sequence]
+
+    Q1 -->|Topic discovery| NTM[Neural Topic Model<br/>Cannot generate text]
+    Q1 -->|Word embeddings| OBJ2VEC[Object2Vec<br/>Numerical vectors only]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class SEQ2SEQ algorithm
+    class NTM,OBJ2VEC algorithm
+    class ARCH,USE note
+```
+
+> **Key Decision:** Text generation (summarization, translation) → Sequence-to-Sequence
+> - Encoder-Decoder with Attention
+> - ❌ NOT LDA/NTM (cannot generate text)
+> - ❌ NOT Object2Vec (outputs vectors, not text)
+
+## BlazingText Multi-Label Decision
+
+```mermaid
+flowchart TD
+    Start([Text Classification]) --> Q1{Labels?}
+
+    Q1 -->|Single label| SINGLE[BlazingText<br/>Supervised mode]
+    Q1 -->|Multiple simultaneous| MULTI[BlazingText<br/>Multi-label mode]
+
+    MULTI --> USE[Example: Claims routing<br/>+ fraud flagging]
+    MULTI --> BENEFIT[Single model<br/>Multiple labels per input]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class SINGLE,MULTI algorithm
+    class USE,BENEFIT note
+```
+
+> **Key Decision:** Multiple labels per input → BlazingText multi-label mode
+> - Single model, multiple outputs
+> - Learns cross-label patterns
+> - ❌ NOT sequential classifiers (higher latency, misses patterns)
+> - ❌ NOT LDA (unsupervised, no label alignment)
+
+## Object2Vec for Embeddings Decision
+
+```mermaid
+flowchart TD
+    Start([Pair Embeddings]) --> OBJ2VEC[Object2Vec]
+
+    OBJ2VEC --> INPUT[Input: pairs of objects<br/>user-product, sentence-sentence]
+    OBJ2VEC --> OUTPUT[Output: dense embeddings<br/>Low-dimensional vectors]
+
+    OBJ2VEC --> TRAINING{Training}
+    TRAINING -->|Positive| POS[Purchased pairs]
+    TRAINING -->|Negative| NEG[Random non-purchased]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class TRAINING question
+    class OBJ2VEC algorithm
+    class INPUT,OUTPUT,POS,NEG note
+```
+
+> **Key Decision:** Pair embeddings (user-product) → Object2Vec
+> - Dense vectors from object pairs
+> - Similar pairs close in vector space
+> - ❌ NOT Factorization Machines (predictions, not embeddings)
+> - ❌ NOT K-Means (discrete clusters, not vectors)
+
+## Customer Segmentation Decision
+
+```mermaid
+flowchart TD
+    Start([Customer Segmentation]) --> Q1{Have labels?}
+
+    Q1 -->|No predefined categories| KMEANS[K-Means Clustering]
+    Q1 -->|Yes, labels exist| SUPERVISED[Supervised<br/>Classification]
+
+    KMEANS --> Q2{High dimensions?}
+    Q2 -->|Yes| PCA[PCA first<br/>then K-Means]
+    Q2 -->|No| DIRECT[Direct K-Means]
+
+    KMEANS --> OUTPUT[Cluster centroids<br/>= segment profiles]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2 question
+    class KMEANS,SUPERVISED,PCA,DIRECT algorithm
+    class OUTPUT note
+```
+
+> **Key Decision:** Discover natural segments (no labels) → K-Means + PCA
+> - PCA: Reduce dimensions
+> - K-Means: Find natural clusters
+> - ❌ NOT XGBoost + synthetic labels (imposes structure)
+> - ❌ NOT RCF (finds outliers, not segments)
+
+## Predictive Maintenance Decision
+
+```mermaid
+flowchart TD
+    Start([Sensor Anomalies]) --> RCF[Random Cut Forest]
+
+    RCF --> FEATURES{Features}
+    FEATURES -->|Time series| TS[Time series<br/>anomaly patterns]
+    FEATURES -->|High dimensional| HD[Multiple sensor<br/>readings]
+    FEATURES -->|Class imbalance| CI[2% failure rate<br/>handled]
+    FEATURES -->|Novel patterns| NP[Detects unseen<br/>failure modes]
+
+    RCF --> OUTPUT[Anomaly scores<br/>7-14 day advance warning]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class RCF algorithm
+    class TS,HD,CI,NP,OUTPUT note
+```
+
+> **Key Decision:** Sensor anomaly + class imbalance → Random Cut Forest
+> - Handles time series patterns
+> - Detects novel/unseen failures
+> - ❌ NOT Linear Learner (assumes linear)
+> - ❌ NOT k-NN (struggles with imbalance)
+
+## Regulatory Interpretability Decision
+
+```mermaid
+flowchart TD
+    Start([Loan Default Prediction]) --> Q1{Interpretability need?}
+
+    Q1 -->|Required for regulation| INTERPRET[Linear Learner<br/>OR XGBoost + SHAP]
+    Q1 -->|Not required| XGBOOST[XGBoost<br/>Higher accuracy]
+
+    INTERPRET --> LINEAR[Linear Learner:<br/>Feature weights visible]
+    INTERPRET --> SHAP[XGBoost + SHAP:<br/>Per-decision explanations]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class INTERPRET,XGBOOST algorithm
+    class LINEAR,SHAP note
+```
+
+> **Key Decision:** Classification + regulatory interpretability → Linear Learner or XGBoost + SHAP
+> - Linear Learner: Direct feature weights
+> - XGBoost + SHAP: Higher accuracy + explanations
+> - ❌ NOT RCF (anomalies ≠ classification)
+> - ❌ NOT Neural Networks (black box)
 
 ## Random Cut Forest Constraints
 
@@ -783,3 +1533,28 @@ IF streaming anomalies -> THEN Kinesis Analytics + Random Cut Forest
 19. **Product success (yes/no)** -> XGBoost binary:logistic
 20. **Benign/malignant (3+ classes)** -> Multiclass (NOT binary)
 21. **High/low classification** -> Linear Learner (discrete metrics: F1, Precision, Recall)
+22. **Tabular classification** -> XGBoost (BEST for structured data)
+23. **Prediction intervals/uncertainty** -> XGBoost quantile regression (reg:quantileerror)
+24. **Real-time personalized recommendations** -> Amazon Personalize + User-Personalization + Event Tracker
+25. **Text summarization** -> Sequence-to-Sequence (NOT NTM/Object2Vec - cannot generate text)
+26. **Multi-label classification** -> BlazingText multi-label mode (single model, multiple labels)
+27. **User-product embeddings** -> Object2Vec (pairs of objects, dense vectors)
+28. **Customer segmentation (no labels)** -> K-Means + PCA (discover natural segments)
+29. **Sensor time series anomalies** -> Random Cut Forest (handles class imbalance, novel patterns)
+30. **Loan default + interpretability** -> Linear Learner or XGBoost + SHAP (regulatory compliance)
+31. **Image misclassification analysis** -> GradCAM / Integrated Gradients (saliency maps)
+32. **Route/fleet optimization** -> Reinforcement Learning (SageMaker RL + Ray RLlib)
+33. **Churn with mixed features** -> XGBoost + scale_pos_weight (handles imbalance)
+34. **Time series seasonal patterns** -> Data Wrangler Decomposition (trend + seasonal + residual)
+35. **Multi-agent optimization** -> SageMaker RL with Ray RLlib (fleet, warehouse robots)
+36. **Frequently bought together** -> Object2Vec (product pair embeddings)
+37. **Call recording emotion** -> Transcribe + BlazingText (audio → text → classify)
+38. **Graph embeddings (10M+ nodes)** -> Neptune ML + Deep Graph Library
+39. **Multi-location demand forecast** -> DeepAR (each location as series)
+40. **Electricity + weather + holidays** -> DeepAR + dynamic/categorical features
+41. **Multi-modal (time series + static)** -> DeepAR + XGBoost two-stage
+42. **Text to semantic features** -> BlazingText Word2Vec + average embeddings
+43. **Predictive maintenance (0.5% failures)** -> Time Series Classification + Cost-Sensitive
+44. **Customer lifetime value** -> Survival Analysis + Regression
+45. **Real-time playlists millions/min** -> Personalize + Event Tracker + Kinesis
+46. **Multi-topic email + resolution time** -> Comprehend multi-label + Regression

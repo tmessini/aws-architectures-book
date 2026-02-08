@@ -170,6 +170,35 @@ flowchart TD
 
 > **Rule:** MLOps deployment MUST follow: Staging → Manual Approval → Production. Never deploy directly to production.
 
+## SageMaker Pipeline Model Registration
+
+```mermaid
+flowchart TD
+    Start([Pipeline Steps]) --> TRAIN[Training Step]
+    TRAIN --> EVAL[Evaluation Step]
+    EVAL --> CONDITION{Metrics Pass?}
+
+    CONDITION -->|Yes| REGISTER[RegisterModel Step<br/>REQUIRED for Model Registry]
+    CONDITION -->|No| FAIL[Pipeline Fails]
+
+    REGISTER --> REGISTRY[Model Registry<br/>Version Tracked]
+    REGISTRY --> DEPLOY[Deploy Step]
+
+    %% Styling
+    classDef step fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+    classDef critical fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONDITION question
+    class TRAIN,EVAL,DEPLOY step
+    class REGISTER,REGISTRY critical
+    class FAIL critical
+```
+
+> **Rule:** RegisterModel step is REQUIRED to track model versions in Model Registry. Without it, models are not versioned or tracked.
+
 ## Model Registry Decision
 
 ```mermaid
@@ -220,6 +249,26 @@ flowchart TD
 | zero downtime update | UpdateEndpoint | Rolling update |
 | cross-account models | AWS RAM + Model Registry | Share model packages |
 | model approval workflow | Model Registry + approval status | Governance |
+| register model in pipeline | RegisterModel step | Required for versioning |
+| 500+ models sporadic traffic | Multi-Model Endpoint + TargetModel | Cost optimization |
+| low-latency real-time | Inferentia + Neo + Predictive Scaling | Hardware + compile + anticipate |
+| 200 regional models + versioning | Multi-Model + S3 Versioning + CloudWatch Events | Rollout + rollback |
+| variable compute 2-96 vCPUs | AWS Batch + EC2 Spot | Auto-manage compute |
+| on-premises data residency | AWS Outposts + SageMaker Processing | Local ML processing |
+| container vulnerability scanning | ECR Enhanced Scanning + Inspector | Continuous CVE scanning |
+| DICOM healthcare ML | Outposts + Lambda anonymization | Data residency compliance |
+| 90% idle variable traffic | Serverless Inference + Provisioned Concurrency | Pay per use, ~85-90% savings |
+| flash sale traffic spikes | Serverless + Provisioned Concurrency | Sub-second latency maintained |
+| spike handling business hours | Target Tracking + InvocationsPerInstance | Auto-adjust per instance |
+| auto-patching endpoints | Maintain S3/IAM/VPC intact | SageMaker handles updates |
+| zero customer impact testing | Shadow Testing | Route to both, only prod responds |
+| 10TB fault-tolerant training | Distributed Data Parallel + S3 Checkpointing | 75% time reduction |
+| spot interruption recovery | S3 Checkpointing every 30 min | Resume from last checkpoint |
+| 100-10K RPS variable | Target Tracking + Scheduled Scaling | Reactive + proactive |
+| 5000 models sporadic | Multi-Model Endpoint + instance sizing | Cost savings vs separate endpoints |
+| 20x traffic spikes | Pre-warm + Step + Target Tracking | Layer multiple policies |
+| safe canary deployment | Canary + CloudWatch Alarms | Automatic rollback on errors |
+| NCCL timeout distributed | EFA + same AZ + NCCL env vars | Instance-to-instance traffic |
 
 ## Elimination Rules
 
@@ -349,10 +398,494 @@ transformer.transform(
 ```python
 response = runtime_client.invoke_endpoint(
     EndpointName='multi-model-endpoint',
-    TargetModel='model-a.tar.gz',  # Specify which model
+    TargetModel='model-a.tar.gz',  # Specify which model - REQUIRED
     Body=payload
 )
 ```
+
+> **Rules:**
+> - 500+ models with sporadic traffic → Multi-Model Endpoint (cost optimization)
+> - TargetModel parameter is REQUIRED when invoking multi-model endpoints
+> - Models loaded on-demand from S3, unloaded when memory needed
+
+## Multi-Model Versioning and Rollout Decision
+
+```mermaid
+flowchart TD
+    Start([200+ Regional Models]) --> MME[Multi-Model Endpoint<br/>Single endpoint]
+
+    MME --> VERSION{Versioning}
+    VERSION --> S3_VER[S3 Versioning<br/>Model history]
+    VERSION --> UPDATE[Update artifacts<br/>without endpoint changes]
+
+    MME --> ROLLOUT{Gradual Rollout}
+    ROLLOUT --> CW_EVENTS[CloudWatch Events<br/>Traffic shifting]
+    ROLLOUT --> ROLLBACK[Rollback via<br/>S3 version restore]
+
+    MME --> BENEFITS[Benefits:<br/>- Dynamic loading/caching<br/>- 100-500 req/day per model<br/>- Cost-effective<br/>- No endpoint updates needed]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class VERSION,ROLLOUT question
+    class MME,S3_VER,UPDATE,CW_EVENTS,ROLLBACK config
+    class BENEFITS note
+```
+
+> **Key Decision:** Many regional models + versioning → Multi-Model Endpoint + S3 Versioning
+> - Add/delete models via S3 (no endpoint changes)
+> - CloudWatch Events for gradual rollout
+> - ❌ NOT separate endpoints (costly, idle capacity)
+> - ❌ NOT SageMaker Pipelines per model (over-engineered)
+
+## Real-Time Inference Optimization Decision
+
+```mermaid
+flowchart TD
+    Start([Low Latency Need]) --> Q1{Hardware?}
+
+    Q1 -->|AWS custom silicon| INFERENTIA[AWS Inferentia<br/>Inf1/Inf2 instances]
+    Q1 -->|Standard GPU| GPU[Standard GPU<br/>instances]
+
+    INFERENTIA --> NEO[SageMaker Neo<br/>Compile for target]
+
+    NEO --> SCALING{Scaling?}
+    SCALING -->|Spiky traffic| PREDICTIVE[Predictive Scaling<br/>Schedule-based]
+    SCALING -->|Steady| TARGET[Target Tracking]
+
+    PREDICTIVE --> CONFIG[Scale BEFORE<br/>traffic arrives]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,SCALING question
+    class INFERENTIA,GPU,NEO,PREDICTIVE,TARGET service
+    class CONFIG note
+```
+
+> **Key Decision:** Low-latency + predictable traffic → Inferentia + Neo + Predictive Scaling
+> - Inferentia: Purpose-built inference chips
+> - Neo: Compile for target hardware
+> - Predictive Scaling: Scale BEFORE traffic arrives
+> - ❌ NOT reactive autoscaling only (scales after spike)
+> - ❌ NOT serverless (cold starts)
+
+## AWS Batch for Variable Compute Decision
+
+```mermaid
+flowchart TD
+    Start([Variable Compute<br/>Batch Workloads]) --> Q1{Compute Range?}
+
+    Q1 -->|2-96 vCPUs per job| BATCH[AWS Batch<br/>+ EC2 Spot]
+    Q1 -->|Fixed compute| ECS[ECS/EKS<br/>containers]
+
+    BATCH --> FEATURES{Features}
+    FEATURES --> SPOT[Spot allocation<br/>strategies]
+    FEATURES --> QUEUE[Job queues<br/>with priorities]
+    FEATURES --> INTERRUPT[Handles Spot<br/>interruptions]
+
+    BATCH --> USE_CASES[Genomics<br/>Bioinformatics<br/>ML batch scoring]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class BATCH,ECS service
+    class SPOT,QUEUE,INTERRUPT,USE_CASES note
+```
+
+> **Key Decision:** Variable compute (2-96 vCPUs) + no deadline → AWS Batch + EC2 Spot
+> - Auto-manages compute resources
+> - Spot allocation with interruption handling
+> - ❌ NOT EMR (for big data analytics)
+> - ❌ NOT Lambda (15-min timeout)
+
+## On-Premises ML with Outposts Decision
+
+```mermaid
+flowchart TD
+    Start([On-Premises<br/>Data Residency]) --> Q1{Requirement?}
+
+    Q1 -->|Data must stay local| OUTPOSTS[AWS Outposts<br/>+ SageMaker]
+    Q1 -->|Hybrid processing| SYNC{Sync Strategy}
+
+    OUTPOSTS --> PROCESSING[SageMaker Processing<br/>on Outposts]
+    PROCESSING --> LOCAL[Local ML training<br/>and inference]
+
+    SYNC --> ANON[Lambda anonymization<br/>before sync]
+    ANON --> S3_REPL[S3 Cross-Region<br/>Replication]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,SYNC question
+    class OUTPOSTS,PROCESSING,LOCAL,ANON,S3_REPL service
+```
+
+> **Key Decision:** DICOM/healthcare + data residency → AWS Outposts + SageMaker Processing
+> - SageMaker runs on Outposts for local ML
+> - Lambda anonymization before cloud sync
+> - ❌ NOT cloud-only (violates data residency)
+
+## Serverless Inference for Variable Traffic Decision
+
+```mermaid
+flowchart TD
+    Start([Variable Traffic<br/>90% Idle Time]) --> Q1{Traffic Pattern?}
+
+    Q1 -->|10 req/min → 10K req/min| SERVERLESS[Serverless Inference<br/>+ Provisioned Concurrency]
+    Q1 -->|Steady traffic| PROVISIONED[Standard Endpoint<br/>Provisioned]
+
+    SERVERLESS --> BENEFITS{Benefits}
+    BENEFITS --> COST[Pay only for usage<br/>~85-90% savings]
+    BENEFITS --> WARM[Provisioned concurrency<br/>keeps containers warm]
+    BENEFITS --> LATENCY[Sub-second latency<br/>maintained]
+
+    SERVERLESS --> CONFIG[6GB memory config<br/>max payload support]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,BENEFITS question
+    class SERVERLESS,PROVISIONED service
+    class COST,WARM,LATENCY,CONFIG note
+```
+
+> **Key Decision:** Highly variable traffic (90% idle) → Serverless Inference + Provisioned Concurrency
+> - Pay only for actual usage (~85-90% savings)
+> - Provisioned concurrency keeps containers warm
+> - ❌ NOT standard endpoints (pay for idle time)
+> - ❌ NOT multi-model endpoints (for different models, not traffic patterns)
+
+## Target Tracking Scaling for Spike Handling Decision
+
+```mermaid
+flowchart TD
+    Start([Variable Traffic<br/>with Spikes]) --> SCALING[Target Tracking Scaling<br/>InvocationsPerInstance]
+
+    SCALING --> CONFIG{Configuration}
+    CONFIG --> METRIC[SageMakerVariant<br/>InvocationsPerInstance]
+    CONFIG --> TARGET[Target: 100<br/>invocations/instance]
+    CONFIG --> INSTANCES[Min: 2 instances<br/>Max: 20 instances]
+
+    SCALING --> COOLDOWN[Scale-out cooldown: 60s<br/>Auto-adjusts per instance]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class SCALING service
+    class METRIC,TARGET,INSTANCES,COOLDOWN note
+```
+
+> **Key Decision:** Business hours 1K req/min, overnight 50 req/min → Target Tracking with InvocationsPerInstance
+> - Metric: SageMakerVariantInvocationsPerInstance
+> - ❌ NOT predictive scaling (only for EC2 Auto Scaling, not SageMaker)
+> - ❌ NOT T3 burstable instances for ML inference
+
+## Automatic Patching and Updates Decision
+
+```mermaid
+flowchart TD
+    Start([Production Endpoint<br/>Auto-Updates]) --> MAINTAIN[Maintain Original<br/>S3/IAM/VPC]
+
+    MAINTAIN --> KEEP{Keep Intact}
+    KEEP --> S3[Original S3 location<br/>for model artifacts]
+    KEEP --> IAM[IAM roles and<br/>permissions]
+    KEEP --> VPC[VPC configurations]
+
+    MAINTAIN --> RESULT[SageMaker handles<br/>security patches]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class KEEP question
+    class MAINTAIN service
+    class S3,IAM,VPC,RESULT note
+```
+
+> **Key Decision:** Production endpoints need security updates → Keep S3/IAM/VPC intact
+> - SageMaker auto-patches using original artifacts
+> - ❌ NOT delete S3 artifacts (breaks auto-update)
+> - ❌ NOT modify IAM roles after deployment
+
+## Shadow Testing for Zero Customer Impact Decision
+
+```mermaid
+flowchart TD
+    Start([New Model<br/>Evaluation]) --> Q1{Customer Impact?}
+
+    Q1 -->|Zero impact needed| SHADOW[SageMaker Shadow Testing]
+    Q1 -->|Some impact OK| AB[A/B Testing<br/>ProductionVariants]
+
+    SHADOW --> FEATURES{Features}
+    FEATURES --> ROUTE[Routes traffic<br/>to BOTH models]
+    FEATURES --> RESPOND[Only production<br/>model responds]
+    FEATURES --> COMPARE[Compare latency<br/>errors, metrics]
+
+    SHADOW --> MANAGED[Managed infrastructure<br/>+ routing]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class SHADOW,AB service
+    class ROUTE,RESPOND,COMPARE,MANAGED note
+```
+
+> **Key Decision:** Test new model with zero customer impact → SageMaker Shadow Testing
+> - Traffic routed to both models, only production responds
+> - ❌ NOT A/B testing (customers see new model responses)
+> - ❌ NOT canary (gradual exposure still exposes customers)
+
+## Fault-Tolerant Large-Scale Training Decision
+
+```mermaid
+flowchart TD
+    Start([10TB Dataset<br/>48h → <12h]) --> DISTRIBUTED[SM Distributed Data Parallel<br/>+ S3 Checkpointing]
+
+    DISTRIBUTED --> CONFIG{Configuration}
+    CONFIG --> INSTANCES[4x instances<br/>~75% time reduction]
+    CONFIG --> CHECKPOINT[S3 checkpointing<br/>every 30 min]
+    CONFIG --> RECOVERY[Automatic model<br/>recovery on failure]
+
+    DISTRIBUTED --> SPOT[Managed Spot<br/>handles interruptions]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class DISTRIBUTED service
+    class INSTANCES,CHECKPOINT,RECOVERY,SPOT note
+```
+
+> **Key Decision:** Large dataset + Spot + fault tolerance → Distributed Data Parallel + S3 Checkpointing
+> - 4x instances for ~75% time reduction
+> - S3 checkpointing every 30 min for recovery
+> - ❌ NOT single large instance (no fault tolerance)
+> - ❌ NOT without checkpointing (loses progress on interruption)
+
+## Variable Traffic Auto Scaling Decision
+
+```mermaid
+flowchart TD
+    Start([100 → 10K RPS<br/>Variable Traffic]) --> SCALING[Target Tracking +<br/>Scheduled Scaling]
+
+    SCALING --> CONFIG{Configuration}
+    CONFIG --> TARGET[Target Tracking<br/>for reactive scaling]
+    CONFIG --> SCHEDULED[Scheduled scaling<br/>for predictable peaks]
+    CONFIG --> RANGE[Min: baseline<br/>Max: peak capacity]
+    CONFIG --> COOLDOWN[Short scale-out<br/>cooldown for spikes]
+
+    SCALING --> HYBRID[Combine reactive +<br/>proactive scaling]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class SCALING config
+    class TARGET,SCHEDULED,RANGE,COOLDOWN,HYBRID note
+```
+
+> **Key Decision:** 100x traffic variation → Target Tracking + Scheduled Scaling
+> - Combine reactive and proactive scaling
+> - Short scale-out cooldown for rapid response
+
+## Large Multi-Model Endpoint Decision
+
+```mermaid
+flowchart TD
+    Start([5000 Models<br/>Sporadic Access]) --> MME[Multi-Model Endpoint<br/>+ Instance Sizing]
+
+    MME --> CONFIG{Configuration}
+    CONFIG --> MEMORY[Instance with enough<br/>memory for active models]
+    CONFIG --> CACHE[Model caching for<br/>frequently accessed]
+    CONFIG --> COLDSTART[Accept cold start<br/>for rare models]
+    CONFIG --> MONITOR[Monitor model<br/>loading latency]
+
+    MME --> COST[Significant cost<br/>savings vs 5000 endpoints]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class MME config
+    class MEMORY,CACHE,COLDSTART,MONITOR,COST note
+```
+
+> **Key Decision:** 5000 models with sporadic access → Multi-Model Endpoint
+> - Size instance for active model set
+> - ❌ NOT 5000 separate endpoints (cost prohibitive)
+
+## Extreme Traffic Spike Scaling Decision
+
+```mermaid
+flowchart TD
+    Start([20x Traffic Spikes<br/>Flash Events]) --> SCALING[Scheduled Scaling +<br/>Target Tracking +<br/>Step Scaling]
+
+    SCALING --> CONFIG{Configuration}
+    CONFIG --> PREWARM[Pre-warm instances<br/>before known events]
+    CONFIG --> STEP[Step scaling for<br/>rapid burst response]
+    CONFIG --> TARGET[Target tracking<br/>for steady-state]
+    CONFIG --> MAX[High max capacity<br/>for spikes]
+
+    SCALING --> HYBRID[Layer multiple<br/>scaling policies]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class SCALING config
+    class PREWARM,STEP,TARGET,MAX,HYBRID note
+```
+
+> **Key Decision:** 20x traffic spikes → Pre-warm + Step + Target Tracking
+> - Pre-warm before known events
+> - Step scaling for burst response
+> - ❌ NOT target tracking alone (too slow for 20x spike)
+
+## Canary Deployment with Rollback Decision
+
+```mermaid
+flowchart TD
+    Start([Zero Downtime<br/>Safe Deployment]) --> CANARY[Canary Deployment<br/>+ CloudWatch Alarms]
+
+    CANARY --> CONFIG{Configuration}
+    CONFIG --> INITIAL[Start with 5%<br/>traffic to new model]
+    CONFIG --> ALARMS[CloudWatch alarms<br/>on error rate/latency]
+    CONFIG --> AUTO[Automatic rollback<br/>on alarm trigger]
+    CONFIG --> GRADUAL[Gradual increase<br/>if healthy]
+
+    CANARY --> RESULT[Safe production<br/>deployment]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class CANARY config
+    class INITIAL,ALARMS,AUTO,GRADUAL,RESULT note
+```
+
+> **Key Decision:** Safe deployment with auto-rollback → Canary + CloudWatch Alarms
+> - Start with small traffic percentage
+> - Automatic rollback on errors
+> - ❌ NOT blue-green alone (all-or-nothing switch)
+
+## NCCL Timeout Distributed Training Decision
+
+```mermaid
+flowchart TD
+    Start([Distributed Training<br/>NCCL Timeout]) --> FIX[EFA + VPC Config<br/>+ NCCL Variables]
+
+    FIX --> CONFIG{Configuration}
+    CONFIG --> EFA[Enable Elastic<br/>Fabric Adapter]
+    CONFIG --> SAME_AZ[Instances in<br/>same Availability Zone]
+    CONFIG --> NCCL[Set NCCL environment<br/>variables]
+    CONFIG --> SG[Security group allows<br/>all traffic between instances]
+
+    FIX --> VARS[NCCL_DEBUG=INFO<br/>NCCL_SOCKET_IFNAME=eth0]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class FIX config
+    class EFA,SAME_AZ,NCCL,SG,VARS note
+```
+
+> **Key Decision:** NCCL timeout in distributed training → EFA + same AZ + NCCL env vars
+> - Security groups must allow instance-to-instance traffic
+> - Use EFA-enabled instances (p4d, p3dn)
+
+## ECR Container Security Decision
+
+```mermaid
+flowchart TD
+    Start([Container<br/>Security]) --> Q1{Scanning Need?}
+
+    Q1 -->|Vulnerability detection| ENHANCED[ECR Enhanced Scanning<br/>+ Amazon Inspector]
+    Q1 -->|Basic check| BASIC[ECR Basic Scanning]
+
+    ENHANCED --> FEATURES{Features}
+    FEATURES --> CONTINUOUS[Continuous scanning<br/>Auto-rescan on CVE update]
+    FEATURES --> EVENTS[EventBridge alerts<br/>for critical CVEs]
+    FEATURES --> POLICY[Repository policies<br/>block vulnerable images]
+
+    ENHANCED --> WORKFLOW[Scan → Alert → Block<br/>deployment of critical CVE]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class ENHANCED,BASIC service
+    class CONTINUOUS,EVENTS,POLICY,WORKFLOW note
+```
+
+> **Key Decision:** SageMaker container security → ECR Enhanced Scanning
+> - Amazon Inspector integration
+> - Continuous scanning with auto-rescan
+> - EventBridge for critical CVE alerts
+> - ❌ NOT basic scanning (limited coverage)
 
 ## Shadow Testing Configuration
 
@@ -617,3 +1150,23 @@ Pending -> Approved -> Production
 17. **Reuse training transforms** -> Spark ML Serving (inference pipeline consistency)
 18. **Large datasets, periodic** -> Batch Transform (no persistent endpoint)
 19. **Batch predictions** -> Transformer (extend Estimator to Transformer)
+20. **RegisterModel step** -> Required for Model Registry versioning
+21. **500+ models sporadic traffic** -> Multi-Model Endpoint + TargetModel
+22. **Low-latency real-time** -> Inferentia + Neo + Predictive Scaling
+23. **200 regional models + versioning** -> Multi-Model + S3 Versioning + CloudWatch Events
+24. **Variable compute batch (2-96 vCPUs)** -> AWS Batch + EC2 Spot
+25. **On-premises data residency** -> AWS Outposts + SageMaker Processing
+26. **Container vulnerability scanning** -> ECR Enhanced Scanning + Amazon Inspector
+27. **Healthcare/DICOM local ML** -> Outposts + Lambda anonymization before sync
+28. **Variable traffic 90% idle** -> Serverless Inference + Provisioned Concurrency
+29. **Flash sale traffic spikes** -> Serverless + Provisioned Concurrency (sub-second latency)
+30. **Business hours spike handling** -> Target Tracking with InvocationsPerInstance
+31. **Auto-patching production** -> Maintain original S3/IAM/VPC configurations
+32. **Zero customer impact testing** -> Shadow Testing (route to both, only prod responds)
+33. **10TB fault-tolerant training** -> Distributed Data Parallel + S3 Checkpointing
+34. **Spot interruption recovery** -> S3 Checkpointing every 30 min
+35. **100-10K RPS variable traffic** -> Target Tracking + Scheduled Scaling
+36. **5000 models sporadic access** -> Multi-Model Endpoint + proper instance sizing
+37. **20x traffic spikes** -> Pre-warm + Step Scaling + Target Tracking
+38. **Safe canary deployment** -> Canary + CloudWatch Alarms + auto-rollback
+39. **NCCL timeout distributed training** -> EFA + same AZ + NCCL environment variables

@@ -64,6 +64,773 @@ flowchart TD
     class TS_NOTE,K_NOTE note
 ```
 
+## Model Explainability Decision
+
+```mermaid
+flowchart TD
+    Start([Explainability Need]) --> Q1{Data type?}
+
+    Q1 -->|Image classification| GRADIENT[Gradient-based<br/>Attribution Methods]
+    Q1 -->|Tabular data| SHAP[SHAP Values]
+    Q1 -->|Text| ATTENTION[Attention<br/>Visualization]
+
+    GRADIENT --> METHODS{Method?}
+    METHODS -->|Integrated Gradients| IG[Integrated Gradients<br/>Saliency maps]
+    METHODS -->|Class activation| GRADCAM[GradCAM<br/>Heatmaps]
+
+    IG --> OUTPUT[Visual heatmaps showing<br/>which PIXELS influenced decision]
+    GRADCAM --> OUTPUT
+
+    SHAP --> SHAP_USE[Global feature importance<br/>Local explanations]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,METHODS question
+    class GRADIENT,SHAP,ATTENTION,IG,GRADCAM method
+    class OUTPUT,SHAP_USE note
+```
+
+> **Rules:**
+> - Image misclassification + stakeholder trust → Integrated Gradients / GradCAM saliency maps
+> - PCA is NOT for explaining individual predictions (dimensionality reduction only)
+> - Global SHAP on pixels is NOT meaningful for individual images (better for tabular)
+> - Counterfactual examples show decision boundaries but don't explain actual model features
+
+## SageMaker Clarify Feature Interaction Decision
+
+```mermaid
+flowchart TD
+    Start([Feature Analysis Need]) --> Q1{Analysis type?}
+
+    Q1 -->|Feature interactions| CLARIFY[SageMaker Clarify<br/>PDPs + SHAP]
+    Q1 -->|Pre-training analysis| WRANGLER[Data Wrangler<br/>VIF + correlations]
+    Q1 -->|Business metrics| QUICKSIGHT[QuickSight<br/>ML Insights]
+
+    CLARIFY --> OUTPUTS{Outputs}
+    OUTPUTS -->|Marginal effects| PDP[Partial Dependence<br/>Plots]
+    OUTPUTS -->|Feature importance| SHAP[SHAP Interaction<br/>Values]
+    OUTPUTS -->|Individual| LOCAL[Local explanations]
+    OUTPUTS -->|Aggregated| GLOBAL[Global explanations]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,OUTPUTS question
+    class CLARIFY,WRANGLER,QUICKSIGHT method
+    class PDP,SHAP,LOCAL,GLOBAL note
+```
+
+> **Key Distinction:**
+> - **Data Wrangler** = PRE-training (VIF, correlations)
+> - **SageMaker Clarify** = POST-training (PDPs, SHAP)
+> - **QuickSight** = Business forecasting, NOT model explainability
+
+## Pre-Training Bias Detection Decision
+
+```mermaid
+flowchart TD
+    Start([Bias Detection]) --> Q1{Stage?}
+
+    Q1 -->|Before training| PRE[Clarify Pre-Training<br/>Bias Analysis]
+    Q1 -->|After training| POST[Clarify Post-Training<br/>Bias Analysis]
+    Q1 -->|In production| MONITOR[Model Monitor<br/>Bias Drift]
+
+    PRE --> METRICS{Bias Metrics}
+    METRICS -->|Class distribution| DP[Demographic Parity]
+    METRICS -->|Outcome ratios| DI[Disparate Impact]
+    METRICS -->|Approval rates| CI[Class Imbalance]
+
+    PRE --> FACETS[Configure facet groups<br/>for sensitive attributes]
+    FACETS --> REPORT[Visual reports in<br/>SageMaker Studio]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,METRICS question
+    class PRE,POST,MONITOR method
+    class DP,DI,CI,FACETS,REPORT note
+```
+
+> **Key Decision:** Pre-training bias detection → SageMaker Clarify
+> - Computes Demographic Parity, Disparate Impact, Class Imbalance
+> - No trained model required (analyzes data)
+> - ❌ NOT Model Monitor (production drift, not pre-deployment)
+> - ❌ NOT Data Wrangler (target leakage ≠ bias)
+
+## Inference Data Capture Decision
+
+```mermaid
+flowchart TD
+    Start([Production<br/>Monitoring]) --> CAPTURE[DataCaptureConfig<br/>on endpoint]
+
+    CAPTURE --> CONFIG{Configuration}
+    CONFIG --> SAMPLE[SamplingPercentage<br/>e.g., 10%]
+    CONFIG --> ENCRYPT[KmsKeyId<br/>for encryption]
+    CONFIG --> DEST[DestinationS3Uri<br/>compliant storage]
+
+    CAPTURE --> MONITOR[Model Monitor<br/>scheduled jobs]
+    MONITOR --> DRIFT[Detect data drift<br/>quality issues]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class CAPTURE,MONITOR config
+    class SAMPLE,ENCRYPT,DEST,DRIFT note
+```
+
+> **Key Decision:** Capture inference data + encrypt + sample → DataCaptureConfig
+> - SamplingPercentage controls volume
+> - KmsKeyId for encryption at rest
+> - Feeds Model Monitor for drift detection
+
+## API Audit with Tamper-Proof Retention Decision
+
+```mermaid
+flowchart TD
+    Start([API Audit<br/>7 Year Retention]) --> CLOUDTRAIL[CloudTrail + S3 Object Lock<br/>+ CloudWatch Alarms]
+
+    CLOUDTRAIL --> FEATURES{Features}
+    FEATURES --> ALL_API[CloudTrail<br/>ALL API calls logged]
+    FEATURES --> INTEGRITY[Integrity validation<br/>tamper-proof]
+    FEATURES --> LOCK[S3 Object Lock<br/>7-year retention]
+    FEATURES --> ALARMS[CloudWatch alarms<br/>unauthorized access]
+
+    LOCK --> WORM[WORM compliance<br/>cannot bypass]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class CLOUDTRAIL config
+    class ALL_API,INTEGRITY,LOCK,ALARMS,WORM note
+```
+
+> **Key Decision:** API audit + tamper-proof + 7 years → CloudTrail + S3 Object Lock
+> - ❌ NOT CloudWatch Logs (no tamper-proof)
+> - ❌ NOT VPC Flow Logs (network, not API)
+> - ❌ NOT AWS Config (compliance, not API calls)
+
+## SageMaker Security Monitoring Decision
+
+```mermaid
+flowchart TD
+    Start([Suspicious Activity<br/>SOC Integration]) --> GUARDDUTY[GuardDuty + EventBridge<br/>+ SNS]
+
+    GUARDDUTY --> FEATURES{Features}
+    FEATURES --> DETECT[Auto-detect anomalous<br/>API calls]
+    FEATURES --> PATTERNS[Unusual data<br/>access patterns]
+    FEATURES --> FILTER[EventBridge<br/>filter by severity]
+    FEATURES --> NOTIFY[SNS<br/>notify security team]
+
+    GUARDDUTY --> SOC[Firehose → SOC<br/>CloudTrail logs]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class GUARDDUTY config
+    class DETECT,PATTERNS,FILTER,NOTIFY,SOC note
+```
+
+> **Key Decision:** SageMaker security monitoring + SOC → GuardDuty + EventBridge + SNS
+> - Auto-detects anomalous SageMaker activity
+> - Firehose for SOC integration
+
+## HIPAA-Compliant Data Transformation Decision
+
+```mermaid
+flowchart TD
+    Start([HIPAA Transform<br/>PII Masking]) --> DATABREW[Glue DataBrew + KMS<br/>+ Lake Formation]
+
+    DATABREW --> FEATURES{Features}
+    FEATURES --> PII[Built-in PII<br/>handling]
+    FEATURES --> MASK[Data masking<br/>transformations]
+    FEATURES --> KMS[Customer-managed KMS<br/>encryption control]
+    FEATURES --> LF[Native Lake Formation<br/>integration]
+
+    DATABREW --> AUDIT[CloudTrail<br/>comprehensive logs]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class DATABREW config
+    class PII,MASK,KMS,LF,AUDIT note
+```
+
+> **Key Decision:** HIPAA transformation + PII + masking → Glue DataBrew + KMS + Lake Formation
+> - Built-in PII detection and masking
+
+## Edge Computer Vision Decision
+
+```mermaid
+flowchart TD
+    Start([Security Cameras<br/>No Internet]) --> PANORAMA[AWS Panorama<br/>+ Rekognition Custom Labels]
+
+    PANORAMA --> FEATURES{Features}
+    FEATURES --> PURPOSE[Purpose-built<br/>for cameras]
+    FEATURES --> OFFLINE[No internet<br/>required]
+    FEATURES --> MODEL[Rekognition<br/>PPE detection model]
+    FEATURES --> LOCAL[Local real-time<br/>inference]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class PANORAMA config
+    class PURPOSE,OFFLINE,MODEL,LOCAL note
+```
+
+> **Key Decision:** Edge cameras + no internet → AWS Panorama + Rekognition Custom Labels
+> - ❌ NOT Rekognition on Outposts (not available)
+> - ❌ NOT cloud inference (needs internet)
+
+## Target Leakage Detection Decision
+
+```mermaid
+flowchart TD
+    Start([High Train Accuracy<br/>Low Production]) --> WRANGLER[Data Wrangler<br/>Target Leakage Analysis]
+
+    WRANGLER --> DETECTS{Detects}
+    DETECTS --> SUSPICIOUS[Suspiciously predictive<br/>features]
+    DETECTS --> OUTCOME[Features that are<br/>outcome variables]
+    DETECTS --> UNAVAILABLE[Not available at<br/>prediction time]
+
+    WRANGLER --> FIX[Remove leaked<br/>feature from training]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class DETECTS question
+    class WRANGLER method
+    class SUSPICIOUS,OUTCOME,UNAVAILABLE,FIX note
+```
+
+> **Key Decision:** High train / low production accuracy → Data Wrangler Target Leakage Analysis
+> - Identifies features derived from target
+
+## Data Wrangler Balance Transform Decision
+
+```mermaid
+flowchart TD
+    Start([2% Minority Class<br/>Poor Recall]) --> BALANCE[Data Wrangler<br/>Balance Transform]
+
+    BALANCE --> METHOD{Method}
+    METHOD --> OVERSAMPLE[Random oversample<br/>duplicate minority]
+    METHOD --> RATIO[Achieves balanced<br/>ratio 1:1]
+    METHOD --> PRESERVE[Preserves all<br/>majority class data]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class METHOD question
+    class BALANCE method
+    class OVERSAMPLE,RATIO,PRESERVE note
+```
+
+> **Key Decision:** Imbalanced classification in Data Wrangler → Balance Transform + Random Oversample
+> - Built-in balance data transform
+
+## Data Wrangler PCA Visualization Decision
+
+```mermaid
+flowchart TD
+    Start([1000 Features<br/>2D Visualization]) --> WRANGLER[Data Wrangler PCA<br/>+ Scatter Plot]
+
+    WRANGLER --> FEATURES{Features}
+    FEATURES --> PCA[Built-in PCA<br/>transform]
+    FEATURES --> SCATTER[Scatter plot<br/>visualization]
+    FEATURES --> NOCODE[No code<br/>required]
+    FEATURES --> SERVERLESS[Serverless<br/>minimal overhead]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class FEATURES question
+    class WRANGLER method
+    class PCA,SCATTER,NOCODE,SERVERLESS note
+```
+
+> **Key Decision:** High-dim visualization (least overhead) → Data Wrangler PCA + Scatter Plot
+> - No code required
+
+## Model Performance Monitoring Decision
+
+```mermaid
+flowchart TD
+    Start([500 Stores<br/>Daily Metrics]) --> PIPELINE[S3 + Glue ETL<br/>+ QuickSight ML Anomaly]
+
+    PIPELINE --> COMPONENTS{Components}
+    COMPONENTS --> GLUE[Glue ETL<br/>daily metric calculation]
+    COMPONENTS --> QS[QuickSight<br/>interactive dashboards]
+    COMPONENTS --> ML[ML-powered<br/>anomaly detection]
+
+    PIPELINE --> OUTPUT[Auto-identify<br/>underperforming stores]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COMPONENTS question
+    class PIPELINE service
+    class GLUE,QS,ML,OUTPUT note
+```
+
+> **Key Decision:** Multi-store performance monitoring → S3 + Glue + QuickSight ML Anomaly
+> - Serverless, minimal overhead
+
+## Image to Description Generation Decision
+
+```mermaid
+flowchart TD
+    Start([Product Images<br/>to Descriptions]) --> PIPELINE[Rekognition + Bedrock FM]
+
+    PIPELINE --> REK[Rekognition<br/>detect labels, scenes]
+    REK --> BEDROCK[Bedrock FM<br/>generate descriptions]
+
+    PIPELINE --> OUTPUT[Natural language<br/>product descriptions]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class PIPELINE,REK,BEDROCK service
+    class OUTPUT note
+```
+
+> **Key Decision:** Image → natural language descriptions → Rekognition + Bedrock FM
+> - Serverless, minimal overhead
+
+## Multi-Label Classification Features Decision
+
+```mermaid
+flowchart TD
+    Start([Products Multiple<br/>Categories]) --> FEATURES[Binary + Co-occurrence<br/>+ Label TF-IDF]
+
+    FEATURES --> TYPES{Feature Types}
+    TYPES --> BINARY[Binary indicators<br/>direct label info]
+    TYPES --> COOCCUR[Co-occurrence<br/>label correlations]
+    TYPES --> TFIDF[Label-specific TF-IDF<br/>per-label term importance]
+
+    FEATURES --> PROCESS[SageMaker Processing<br/>scalable]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class TYPES question
+    class FEATURES method
+    class BINARY,COOCCUR,TFIDF,PROCESS note
+```
+
+> **Key Decision:** Multi-label classification features → Binary + Co-occurrence + Label-Specific TF-IDF
+> - Captures label correlations
+
+## NLP Semantic Drift Detection Decision
+
+```mermaid
+flowchart TD
+    Start([Chatbot Response<br/>Quality Degradation]) --> DRIFT[Embedding Similarity<br/>Monitoring]
+
+    DRIFT --> CONFIG{Configuration}
+    CONFIG --> EMBED[Compute embeddings<br/>for responses]
+    CONFIG --> SIMILARITY[Cosine similarity<br/>to reference set]
+    CONFIG --> THRESHOLD[Threshold-based<br/>alerts]
+    CONFIG --> SCHEDULE[Daily/weekly<br/>Model Monitor job]
+
+    DRIFT --> OUTPUT[Detect semantic<br/>drift in responses]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class DRIFT method
+    class EMBED,SIMILARITY,THRESHOLD,SCHEDULE,OUTPUT note
+```
+
+> **Key Decision:** NLP response quality monitoring → Embedding Similarity + Model Monitor
+> - Compute embeddings and track cosine similarity
+> - ❌ NOT lexical metrics alone (miss semantic changes)
+
+## Manufacturing Visual Inspection Drift Decision
+
+```mermaid
+flowchart TD
+    Start([CV Defect Detection<br/>New Product Line]) --> MONITOR[Pattern Monitoring<br/>+ Baseline Update]
+
+    MONITOR --> CONFIG{Configuration}
+    CONFIG --> VISUAL[Track defect<br/>pattern distribution]
+    CONFIG --> NEW_BASELINE[Update baseline for<br/>new product lines]
+    CONFIG --> DRIFT[Monitor for<br/>pattern drift]
+    CONFIG --> RETRAIN[Trigger retraining<br/>when drift detected]
+
+    MONITOR --> CONTINUOUS[Continuous quality<br/>monitoring pipeline]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class MONITOR method
+    class VISUAL,NEW_BASELINE,DRIFT,RETRAIN,CONTINUOUS note
+```
+
+> **Key Decision:** Manufacturing CV monitoring → Pattern distribution + baseline updates
+> - Update baselines for new product lines
+> - Monitor defect pattern drift
+
+## Per-Segment Model Monitoring Decision
+
+```mermaid
+flowchart TD
+    Start([Multi-Segment<br/>Model Monitoring]) --> SEGMENT[Per-Segment<br/>Quality + Drift Monitors]
+
+    SEGMENT --> CONFIG{Configuration}
+    CONFIG --> SEPARATE[Separate monitors<br/>per customer segment]
+    CONFIG --> THRESHOLDS[Segment-specific<br/>thresholds]
+    CONFIG --> ALERTS[Per-segment<br/>alerting]
+    CONFIG --> FAIRNESS[Track segment<br/>fairness metrics]
+
+    SEGMENT --> BENEFIT[Catch segment-specific<br/>degradation early]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class SEGMENT method
+    class SEPARATE,THRESHOLDS,ALERTS,FAIRNESS,BENEFIT note
+```
+
+> **Key Decision:** Multi-segment models → Per-segment quality and drift monitors
+> - Segment-specific thresholds
+> - ❌ NOT aggregate monitoring only (hides segment issues)
+
+## VPC PII Masking for Feature Store Decision
+
+```mermaid
+flowchart TD
+    Start([Feature Store<br/>PII Protection]) --> MASK[VPC + Masking<br/>Before Ingestion]
+
+    MASK --> CONFIG{Configuration}
+    CONFIG --> VPC[VPC-only<br/>Feature Store access]
+    CONFIG --> TRANSFORM[Transform/mask PII<br/>before ingestion]
+    CONFIG --> KMS[KMS encryption<br/>for stored features]
+    CONFIG --> IAM[Least privilege<br/>IAM roles]
+
+    MASK --> RESULT[Protected feature<br/>storage]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class MASK config
+    class VPC,TRANSFORM,KMS,IAM,RESULT note
+```
+
+> **Key Decision:** Feature Store PII protection → VPC + mask before ingestion + KMS
+> - Transform PII before Feature Store ingestion
+> - ❌ NOT store raw PII in Feature Store
+
+## Feature Store Column-Level Security Decision
+
+```mermaid
+flowchart TD
+    Start([Column-Level<br/>Access Control]) --> LAKEFORM[Lake Formation<br/>Column Permissions]
+
+    LAKEFORM --> CONFIG{Configuration}
+    CONFIG --> COLUMNS[Grant access to<br/>specific columns only]
+    CONFIG --> ROLES[Role-based<br/>column access]
+    CONFIG --> AUDIT[CloudTrail<br/>access logging]
+    CONFIG --> SENSITIVE[Hide sensitive<br/>columns from roles]
+
+    LAKEFORM --> USECASE[Data scientists see<br/>features, not PII]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class LAKEFORM config
+    class COLUMNS,ROLES,AUDIT,SENSITIVE,USECASE note
+```
+
+> **Key Decision:** Column-level Feature Store access → Lake Formation column permissions
+> - Role-based column access
+> - Hide sensitive columns from certain roles
+
+## Auditable Explainability Decision
+
+```mermaid
+flowchart TD
+    Start([SHAP Values<br/>Regulatory Audit]) --> AUDIT[S3 Object Lock<br/>+ KMS + CloudTrail]
+
+    AUDIT --> CONFIG{Configuration}
+    CONFIG --> LOCK[S3 Object Lock<br/>tamper-proof storage]
+    CONFIG --> KMS[KMS encryption<br/>for explanations]
+    CONFIG --> TRAIL[CloudTrail<br/>access logging]
+    CONFIG --> RETENTION[7+ year<br/>retention policy]
+
+    AUDIT --> RESULT[Immutable SHAP<br/>explanation archive]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class AUDIT config
+    class LOCK,KMS,TRAIL,RETENTION,RESULT note
+```
+
+> **Key Decision:** Auditable model explanations → S3 Object Lock + KMS + CloudTrail
+> - Immutable, tamper-proof storage
+> - ❌ NOT standard S3 (can be modified)
+
+## Disaster-Resilient ML Pipeline Decision
+
+```mermaid
+flowchart TD
+    Start([RPO 1h / RTO 4h<br/>ML Pipeline]) --> DR[AWS Backup + Step Functions<br/>+ Cross-Region Replication]
+
+    DR --> CONFIG{Configuration}
+    CONFIG --> BACKUP[AWS Backup<br/>hourly snapshots]
+    CONFIG --> CRR[Cross-Region S3<br/>replication]
+    CONFIG --> CFN[CloudFormation<br/>StackSets]
+    CONFIG --> SF[Step Functions<br/>recovery orchestration]
+
+    DR --> RESULT[Meet RPO/RTO<br/>requirements]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class CONFIG question
+    class DR config
+    class BACKUP,CRR,CFN,SF,RESULT note
+```
+
+> **Key Decision:** RPO 1h / RTO 4h → AWS Backup + Cross-Region + Step Functions
+> - Hourly backups meet 1h RPO
+> - Step Functions orchestrate 4h recovery
+
+## Pipeline Model Registration Decision
+
+```mermaid
+flowchart TD
+    Start([SageMaker Pipeline]) --> TRAIN[TrainingStep]
+    TRAIN --> EVAL[EvaluationStep]
+    EVAL --> COND{Metrics Pass?}
+
+    COND -->|Yes| REGISTER[RegisterModel Step<br/>REQUIRED]
+    COND -->|No| FAIL[Pipeline Fails]
+
+    REGISTER --> METADATA{Metadata}
+    METADATA --> TECH[ModelMetrics<br/>Technical metrics]
+    METADATA --> BIZ[CustomerMetadataProperties<br/>Business tags]
+
+    REGISTER --> REGISTRY[Model Registry<br/>with versioning]
+
+    %% Styling
+    classDef step fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class COND,METADATA question
+    class TRAIN,EVAL,REGISTER,FAIL step
+    class TECH,BIZ,REGISTRY note
+```
+
+> **Key Decision:** Auto-register models with custom metadata → RegisterModel step
+> - ModelMetrics for technical metrics (accuracy, F1)
+> - CustomerMetadataProperties for business tags
+> - Required for Model Registry versioning
+
+## Learning Curves Decision
+
+```mermaid
+flowchart TD
+    Start([Diagnose Model]) --> PLOT[Plot BOTH training<br/>AND validation curves]
+
+    PLOT --> Q1{Curve pattern?}
+
+    Q1 -->|Curves diverge| HIGH_VAR[High Variance<br/>OVERFITTING]
+    Q1 -->|Curves plateau together| HIGH_BIAS[High Bias<br/>UNDERFITTING]
+    Q1 -->|Curves converge| GOOD[Good fit]
+
+    HIGH_VAR --> FIX_OV{Fix overfitting}
+    FIX_OV -->|Neural network| DROPOUT[Apply Dropout<br/>+ L2 regularization]
+    FIX_OV -->|Tree-based| TREE_REG[Reduce max_depth<br/>Increase min_samples]
+
+    HIGH_BIAS --> FIX_UN{Fix underfitting}
+    FIX_UN -->|More capacity| CAPACITY[Increase model complexity]
+    FIX_UN -->|Better features| FEATURES[Engineer better features]
+
+    %% Styling
+    classDef diagnosis fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef fix fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FIX_OV,FIX_UN question
+    class PLOT,HIGH_VAR,HIGH_BIAS,GOOD diagnosis
+    class DROPOUT,TREE_REG,CAPACITY,FEATURES fix
+```
+
+> **Rules:**
+> - ALWAYS plot BOTH training AND validation vs dataset size AND epochs
+> - Diverging curves = overfitting → Dropout + L2 regularization
+> - Plateauing curves = underfitting → Increase capacity / better features
+> - Only validation + early stopping is NOT enough (can't distinguish overfit vs underfit)
+> - Minimizing gap between curves may select underfitting models
+
+## Heteroscedasticity Decision
+
+```mermaid
+flowchart TD
+    Start([Regression Evaluation]) --> Q1{Residual pattern?}
+
+    Q1 -->|Funnel-shaped residuals| HETERO[Heteroscedasticity<br/>Variance changes with prediction]
+    Q1 -->|Uniform spread| HOMO[Homoscedasticity<br/>Constant variance - OK]
+
+    HETERO --> FIX{Fix approach}
+    FIX -->|Transform target| LOG[Log transformation<br/>on target variable]
+    FIX -->|Evaluate properly| MAPE[Use MAPE metric<br/>Scale-independent]
+
+    LOG --> VERIFY[Verify homoscedasticity<br/>in residual plots]
+
+    %% Styling
+    classDef issue fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:#000000
+    classDef fix fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FIX question
+    class HETERO issue
+    class HOMO,LOG,MAPE,VERIFY fix
+```
+
+> **Rules:**
+> - Funnel-shaped residuals = heteroscedasticity → Log transform target + MAPE
+> - MAPE provides scale-independent, business-interpretable evaluation (%)
+> - Removing outliers doesn't fix heteroscedasticity (RMSE is scale-dependent)
+> - Adding polynomial features without addressing root cause may cause overfitting
+> - Separate models (low/high revenue) = unnecessary complexity
+
+## Class Imbalance Decision
+
+```mermaid
+flowchart TD
+    Start([Class Imbalance]) --> Q1{Imbalance severity?}
+
+    Q1 -->|Extreme 0.5% minority| WEIGHTS[Class Weights<br/>in Loss Function]
+    Q1 -->|Moderate 5-20%| Q2{Approach?}
+    Q1 -->|Mild 20-40%| STRATIFIED[Stratified<br/>Sampling]
+
+    Q2 -->|Oversampling| SMOTE[SMOTE<br/>Synthetic samples]
+    Q2 -->|Undersampling| UNDER[Random<br/>Undersampling]
+    Q2 -->|Cost-sensitive| WEIGHTS
+
+    WEIGHTS --> FORMULA[weight = 1/class_frequency<br/>fraud: 1/0.005 = 200<br/>normal: 1/0.995 = 1]
+
+    %% Styling
+    classDef method fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2 question
+    class WEIGHTS,SMOTE,UNDER,STRATIFIED method
+    class FORMULA note
+```
+
+> **Key Decision:** Extreme class imbalance (< 1%) → Class weights in loss function
+> - Formula: `weight = 1 / class_frequency`
+> - ❌ NOT SMOTE to 50-50 (mostly synthetic, overfitting)
+> - ❌ NOT stratified + ensemble (loses information)
+> - ❌ NOT metric change only (doesn't fix training bias)
+
 ## Overfitting Remediation Decision
 
 ```mermaid
@@ -99,6 +866,43 @@ flowchart TD
     class DROPOUT,L2_NN,EARLY_STOP,MAX_DEPTH,MIN_SAMPLES,N_ESTIMATORS,L1,L2,ELASTIC technique
     class L1_NOTE note
 ```
+
+## Container Security Decision
+
+```mermaid
+flowchart TD
+    Start([Container Security]) --> Q1{Requirement?}
+
+    Q1 -->|Vulnerability scanning| ECR_SCAN[ECR Enhanced Scanning<br/>Amazon Inspector]
+    Q1 -->|Block vulnerable images| POLICY[ECR Repository Policies]
+    Q1 -->|Auto-update CVE detection| CONTINUOUS[Continuous Scanning<br/>Auto-rescan on new CVEs]
+
+    ECR_SCAN --> FEATURES{Features}
+    FEATURES -->|OS packages| OS_SCAN[OS-level vulnerabilities]
+    FEATURES -->|Language packages| LANG_SCAN[Programming language<br/>dependencies]
+
+    CONTINUOUS --> ALERT[EventBridge Rules<br/>Alert on critical findings]
+
+    ALERT --> BLOCK[Repository policies<br/>restrict access to vulnerable images]
+
+    %% Styling
+    classDef config fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,FEATURES question
+    class ECR_SCAN,POLICY,CONTINUOUS,OS_SCAN,LANG_SCAN,ALERT,BLOCK config
+```
+
+> **Rules:**
+> - Container vulnerability scanning → ECR Enhanced Scanning (Amazon Inspector)
+> - OS + programming language packages (not just OS like basic scanning)
+> - Continuous scanning auto-rescans when new CVEs discovered
+> - EventBridge + Repository Policies to block vulnerable image deployment
+> - NOT GuardDuty (threat detection, not image scanning)
+> - NOT basic ECR scanning (OS-level only, no continuous scanning)
 
 ## VPC Security Decision
 
@@ -200,6 +1004,12 @@ flowchart TD
 
 | Keywords / Signals | Configuration | Reasoning |
 |--------------------|---------------|-----------|
+| image misclassification explainability | Integrated Gradients / GradCAM | Saliency maps show pixel importance |
+| funnel-shaped residuals | Log transform + MAPE | Heteroscedasticity fix |
+| learning curve diverging | Dropout + L2 regularization | Overfitting diagnosis |
+| learning curve plateauing | Increase capacity / features | Underfitting diagnosis |
+| container vulnerability scanning | ECR Enhanced Scanning | OS + language packages |
+| block vulnerable container images | ECR Repository Policies | EventBridge alerts |
 | binary classification metric | F1 Score | Balanced precision/recall |
 | XGBoost binary evaluation | F1 or AUC | Standard metrics |
 | regression with outliers | MAE | Robust to extreme values |
@@ -213,6 +1023,27 @@ flowchart TD
 | enforce encryption | IAM Null Condition | Deny if key missing |
 | PII encryption | KMS + Glue ETL | Encrypt sensitive columns |
 | large-scale labeling | Ground Truth auto-labeling | Active learning |
+| extreme class imbalance 0.5% | Class weights in loss function | weight = 1/frequency |
+| feature interactions trained model | SageMaker Clarify PDPs + SHAP | Post-training explainability |
+| pre-training bias regulatory | SageMaker Clarify + facet groups | Demographic Parity, Disparate Impact |
+| loan denial explanation | Binary classification + SHAP | Regulatory interpretability |
+| API audit 7 years tamper-proof | CloudTrail + S3 Object Lock | WORM compliance |
+| SageMaker security monitoring | GuardDuty + EventBridge + SNS | SOC integration |
+| HIPAA PII masking | Glue DataBrew + KMS + Lake Formation | Built-in PII handling |
+| edge cameras no internet | AWS Panorama + Rekognition Custom Labels | Local inference |
+| target leakage detection | Data Wrangler Target Leakage Analysis | Identify derived features |
+| imbalanced 2% minority | Data Wrangler Balance Transform | Random oversample |
+| high-dim 2D visualization | Data Wrangler PCA + Scatter Plot | No code required |
+| 500 stores monitoring | S3 + Glue + QuickSight ML Anomaly | Auto-identify underperformers |
+| image to description | Rekognition + Bedrock FM | Labels → natural language |
+| multi-label features | Binary + Co-occurrence + Label TF-IDF | Label correlations |
+| NLP semantic drift | Embedding similarity + Model Monitor | Cosine similarity tracking |
+| CV defect pattern drift | Pattern distribution + baseline update | New product line adaptation |
+| per-segment model monitoring | Segment-specific quality + drift monitors | Catch segment issues early |
+| Feature Store PII | VPC + mask before ingestion + KMS | Transform PII before storing |
+| column-level feature access | Lake Formation column permissions | Role-based column access |
+| auditable SHAP explanations | S3 Object Lock + KMS + CloudTrail | Tamper-proof storage |
+| RPO 1h RTO 4h ML pipeline | AWS Backup + Cross-Region + Step Functions | Meet DR requirements |
 
 ## Elimination Rules
 
@@ -622,3 +1453,29 @@ START: Security Requirement?
 13. **Volume encryption** -> VolumeKmsKeyId
 14. **Output encryption** -> OutputKmsKeyId
 15. **Large-scale labeling** -> Ground Truth auto-labeling
+16. **Image misclassification explainability** -> Integrated Gradients / GradCAM (saliency maps)
+17. **Container vulnerability scanning** -> ECR Enhanced Scanning (Amazon Inspector)
+18. **Learning curves diverging** -> Overfitting (Dropout + L2)
+19. **Learning curves plateauing** -> Underfitting (increase capacity)
+20. **Funnel-shaped residuals** -> Heteroscedasticity (Log transform + MAPE)
+21. **Extreme class imbalance (0.5%)** -> Class weights (weight = 1/frequency)
+22. **Feature interactions (trained model)** -> SageMaker Clarify (PDPs + SHAP)
+23. **Pre-training bias** -> SageMaker Clarify (Demographic Parity, Disparate Impact)
+24. **Regulatory loan explanation** -> Binary classification + SHAP values
+25. **API audit 7 years tamper-proof** -> CloudTrail + S3 Object Lock
+26. **SageMaker security monitoring** -> GuardDuty + EventBridge + SNS
+27. **HIPAA PII masking** -> Glue DataBrew + KMS + Lake Formation
+28. **Edge cameras no internet** -> AWS Panorama + Rekognition Custom Labels
+29. **Target leakage detection** -> Data Wrangler Target Leakage Analysis
+30. **Imbalanced classification (2%)** -> Data Wrangler Balance Transform + Random Oversample
+31. **High-dim 2D visualization** -> Data Wrangler PCA + Scatter Plot (no code)
+32. **Multi-store performance monitoring** -> S3 + Glue + QuickSight ML Anomaly
+33. **Image to description** -> Rekognition + Bedrock FM
+34. **Multi-label classification features** -> Binary + Co-occurrence + Label TF-IDF
+35. **NLP response quality drift** -> Embedding similarity monitoring
+36. **Manufacturing CV drift** -> Pattern distribution + baseline updates
+37. **Per-segment monitoring** -> Segment-specific quality and drift monitors
+38. **Feature Store PII protection** -> VPC + mask before ingestion + KMS
+39. **Column-level Feature Store access** -> Lake Formation column permissions
+40. **Auditable model explanations** -> S3 Object Lock + KMS + CloudTrail
+41. **RPO 1h / RTO 4h ML pipeline** -> AWS Backup + Cross-Region + Step Functions
