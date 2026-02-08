@@ -178,9 +178,9 @@ flowchart TD
     Q2 -->|K parts| KFOLD[K-Fold Cross-Validation<br/>K parts = K folds]
     Q2 -->|Simple split| HOLDOUT[Holdout<br/>Train/Val/Test]
 
-    KFOLD --> K_RULE[Split into K parts<br/>→ K-fold (not holdout)]
+    KFOLD --> K_RULE[Split into K parts<br/>means K-fold NOT holdout]
 
-    TIME_SPLIT --> TS_NOTE[Preserves temporal order<br/>Past → Future]
+    TIME_SPLIT --> TS_NOTE[Preserves temporal order<br/>Past to Future]
 
     %% Styling
     classDef strategy fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000

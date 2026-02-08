@@ -96,8 +96,8 @@ flowchart TD
     Q1 -->|DynamoDB| NOT_DIRECT[NOT Directly<br/>Supported]
 
     NOT_DIRECT --> WORKAROUND{Workaround?}
-    WORKAROUND -->|ETL to S3| GLUE[Glue ETL<br/>→ S3 → QuickSight]
-    WORKAROUND -->|Data Pipeline| PIPE[Data Pipeline<br/>→ S3]
+    WORKAROUND -->|ETL to S3| GLUE[Glue ETL<br/>to S3 to QuickSight]
+    WORKAROUND -->|Data Pipeline| PIPE[Data Pipeline<br/>to S3]
 
     Start --> Q2{Need ML insights?}
     Q2 -->|Yes| AUGMENT[QuickSight Augment<br/>ML-Powered Insights]

@@ -10,7 +10,7 @@ flowchart TD
 
     Q1 -->|Homogeneous| Q2{Schema changes?}
     Q1 -->|Heterogeneous| SCT_DMS[AWS SCT +<br/>AWS DMS]
-    Q1 -->|SQL Server → Aurora| BABELFISH[Babelfish for<br/>Aurora PostgreSQL]
+    Q1 -->|SQL Server to Aurora| BABELFISH[Babelfish for<br/>Aurora PostgreSQL]
 
     Q2 -->|No changes| DMS[AWS DMS<br/>Direct migration]
     Q2 -->|Schema conversion| SCT_DMS
@@ -62,8 +62,8 @@ flowchart TD
 flowchart TD
     Start([DNS Resolution]) --> Q1{Direction?}
 
-    Q1 -->|VPC → On-prem| OUTBOUND[Route 53 Resolver<br/>Outbound Endpoint]
-    Q1 -->|On-prem → VPC| INBOUND[Route 53 Resolver<br/>Inbound Endpoint]
+    Q1 -->|VPC to On-prem| OUTBOUND[Route 53 Resolver<br/>Outbound Endpoint]
+    Q1 -->|On-prem to VPC| INBOUND[Route 53 Resolver<br/>Inbound Endpoint]
     Q1 -->|Both ways| BOTH[Both Endpoints<br/>+ Forwarding Rules]
 
     OUTBOUND --> DESC_OUT[VPC queries<br/>on-prem DNS]

@@ -72,7 +72,7 @@ flowchart TD
     Q2 -->|Strong| WT[Write-Through]
     Q2 -->|Eventual OK| WB[Write-Behind<br/>Write-Back]
 
-    LAZY --> DESC_L[Read: Cache → DB if miss<br/>Pro: Only cache what's used<br/>Con: Cache miss penalty]
+    LAZY --> DESC_L[Read: Cache then DB if miss<br/>Pro: Only cache what is used<br/>Con: Cache miss penalty]
     WT --> DESC_WT[Write: DB + Cache together<br/>Pro: Cache always current<br/>Con: Write latency]
 
     %% Styling
