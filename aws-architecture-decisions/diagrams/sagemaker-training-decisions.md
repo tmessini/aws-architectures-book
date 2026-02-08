@@ -134,6 +134,123 @@ flowchart TD
     class C_BENEFIT note
 ```
 
+## SageMaker Autopilot Decision
+
+```mermaid
+flowchart TD
+    Start([AutoML Need]) --> Q1{Problem type?}
+
+    Q1 -->|Classification| CLASS[Autopilot<br/>Classification]
+    Q1 -->|Regression| REG[Autopilot<br/>Regression]
+
+    REG --> REG_METRIC[Regression Metric:<br/>MSE ONLY]
+    CLASS --> CLASS_METRIC[Classification Metrics:<br/>Accuracy, F1, AUC]
+
+    Start --> Q2{Data type?}
+    Q2 -->|Tabular| AUTO[Use Autopilot]
+    Q2 -->|Images/Text| MANUAL[Manual training<br/>required]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+    classDef warning fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2 question
+    class CLASS,REG,AUTO,MANUAL service
+    class REG_METRIC warning
+    class CLASS_METRIC note
+```
+
+> **Rule:** SageMaker Autopilot: Regression → MSE metric ONLY. Classification has more options (Accuracy, F1, AUC).
+
+## K-Fold Cross-Validation Decision
+
+```mermaid
+flowchart TD
+    Start([Validation Strategy]) --> Q1{Data type?}
+
+    Q1 -->|Time series| TIME_SPLIT[TimeSeriesSplit<br/>NEVER K-Fold]
+    Q1 -->|Non-temporal| Q2{Split strategy?}
+
+    Q2 -->|K parts| KFOLD[K-Fold Cross-Validation<br/>K parts = K folds]
+    Q2 -->|Simple split| HOLDOUT[Holdout<br/>Train/Val/Test]
+
+    KFOLD --> K_RULE[Split into K parts<br/>→ K-fold (not holdout)]
+
+    TIME_SPLIT --> TS_NOTE[Preserves temporal order<br/>Past → Future]
+
+    %% Styling
+    classDef strategy fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2 question
+    class KFOLD,HOLDOUT,TIME_SPLIT strategy
+    class K_RULE,TS_NOTE note
+```
+
+> **Rule:** "Split into 10 parts" → K-fold cross-validation with K=10 (NOT holdout).
+
+## Training Job Paths Decision
+
+```mermaid
+flowchart TD
+    Start([Training Resources]) --> Q1{Resource type?}
+
+    Q1 -->|Training code| ECR[Amazon ECR<br/>Container Registry]
+    Q1 -->|Training data| S3[Amazon S3<br/>Data Storage]
+    Q1 -->|Model artifacts| S3
+
+    ECR --> ECR_NOTE[Code in ECR<br/>NOT ECS, NOT S3]
+
+    S3 --> S3_NOTE[Data/models in S3<br/>NOT EFS for training]
+
+    %% Styling
+    classDef storage fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class ECR,S3 storage
+    class ECR_NOTE,S3_NOTE note
+```
+
+> **Rule:** Training job paths: Code → ECR (NOT ECS, NOT S3). Data → S3.
+
+## Processing Jobs Decision
+
+```mermaid
+flowchart TD
+    Start([Data Processing]) --> Q1{Framework?}
+
+    Q1 -->|Scikit-learn| SKLEARN[SKLearnProcessor<br/>Data sanitization]
+    Q1 -->|PySpark| PYSPARK[PySparkProcessor<br/>Large-scale processing]
+    Q1 -->|Custom| SCRIPT[ScriptProcessor<br/>Any container]
+
+    SKLEARN --> USE_SKLEARN[Data sanitization<br/>Feature engineering]
+    PYSPARK --> USE_PYSPARK[Distributed processing<br/>Big data]
+
+    %% Styling
+    classDef processor fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class SKLEARN,PYSPARK,SCRIPT processor
+    class USE_SKLEARN,USE_PYSPARK note
+```
+
+> **Rule:** Data sanitization → Processing Jobs (SKLearnProcessor OR PySparkProcessor).
+
 ## Experiment Tracking Decision
 
 ```mermaid
@@ -167,6 +284,13 @@ flowchart TD
 
 | Keywords / Signals | Configuration | Reasoning |
 |--------------------|---------------|-----------|
+| Autopilot regression | MSE metric only | Only regression metric available |
+| split into K parts | K-fold cross-validation | K parts = K folds |
+| training code storage | ECR | NOT ECS, NOT S3 |
+| data sanitization | Processing Jobs | SKLearnProcessor or PySparkProcessor |
+| cost optimization, notebook | Lifecycle Configuration | Stop/start (not terminate) |
+| hyperparameter ranges | Set RANGES not values | Tuning explores range |
+| XGBoost tuning | MAXIMIZE auc | Common objective |
 | minimize training jobs | Bayesian Search | Sequential learning from results |
 | maximize parallelism | Random Search + MaxParallelTrainingJobs | Independent trials |
 | continuous parameters, wide range | Logarithmic scaling | Efficient search across orders of magnitude |
@@ -190,6 +314,18 @@ flowchart TD
 | Warm Pools | Infrequent training (< 5/day) | Cost of keeping instances alive |
 | Training Compiler | XGBoost/Built-in algorithms | Only for PyTorch/TensorFlow |
 | GPU instances | Random Cut Forest | RCF is CPU-only |
+| Single HPO job | Multi-algorithm comparison + warm start | Create separate tuning jobs per algorithm |
+
+## Multi-Algorithm HPO Strategy
+
+| Scenario | Approach |
+|----------|----------|
+| Compare XGBoost vs Linear Learner | Create separate HPO jobs for each algorithm |
+| Expand hyperparameter range | Use `TRANSFER_LEARNING` warm start type |
+| Same algorithm, new data | Use `IDENTICAL_DATA_AND_ALGORITHM` warm start |
+| Multi-algorithm with warm start | NOT supported - run separate tuning jobs, then compare best models |
+
+> **Rule:** Multi-algorithm comparison + warm start → Create separate tuning jobs per algorithm, compare best models from each.
 
 ## Hyperparameter Tuning Configuration
 
@@ -213,6 +349,35 @@ flowchart TD
   }
 }
 ```
+
+### XGBoost Hyperparameter Tuning
+
+> **Rule:** Set hyperparameter RANGES (not fixed values) for tuning, MAXIMIZE auc for classification.
+
+```json
+{
+  "HyperParameterTuningJobObjective": {
+    "Type": "Maximize",
+    "MetricName": "validation:auc"
+  },
+  "ParameterRanges": {
+    "ContinuousParameterRanges": [
+      {"Name": "eta", "MinValue": "0.01", "MaxValue": "0.3"},
+      {"Name": "gamma", "MinValue": "0", "MaxValue": "5"}
+    ],
+    "IntegerParameterRanges": [
+      {"Name": "max_depth", "MinValue": "3", "MaxValue": "10"}
+    ]
+  }
+}
+```
+
+| Parameter | Common Range | Notes |
+|-----------|--------------|-------|
+| eta (learning_rate) | 0.01 - 0.3 | Lower = slower, more accurate |
+| max_depth | 3 - 10 | Deeper = more complex |
+| gamma | 0 - 5 | Regularization |
+| min_child_weight | 1 - 10 | Overfitting control |
 
 ### Early Stopping Configuration
 
@@ -275,6 +440,32 @@ warm_start_config = WarmStartConfig(
 |--------------|------------------------|----------|
 | Full copy | `FullyReplicated` | Small data, all instances need full dataset |
 | Sharded | `ShardedByS3Key` | Large data, parallel processing |
+
+> **Rule:** Default distribution is `FullyReplicated` (entire dataset on each instance).
+
+## SageMaker Serialization Formats
+
+| Algorithm | Supported Formats |
+|-----------|-------------------|
+| XGBoost | text/csv, recordio-protobuf, text/libsvm |
+| Random Cut Forest | CSV, recordio-protobuf |
+| Linear Learner | recordio-protobuf, text/csv |
+| Image Classification | recordio, image files (jpg, png) |
+
+> **Rules:**
+> - XGBoost does NOT support text/tsv
+> - RCF supports CSV and recordio-protobuf ONLY
+
+## Metrics Tracking & Visualization
+
+| Task | Tool |
+|------|------|
+| Training metrics visualization | CloudWatch OR SageMaker Console |
+| K-Means training analytics | `sagemaker.analytics.TrainingJobAnalytics` |
+| Specify metrics to track | AWS Console OR Python SDK (NOT Javascript SDK) |
+| Real-time training graphs | SageMaker Console |
+
+> **Rule:** Metrics flow: Training → CloudWatch → Visualize in Console
 
 ## Debugging Training Failures
 
@@ -362,6 +553,49 @@ warm_start_config = WarmStartConfig(
 | Training Compiler | 30-50% faster | PyTorch/TensorFlow only |
 | Early Stopping | Variable | May miss optimal |
 | Right-sizing instances | Variable | May slow training |
+| Lifecycle Configuration | Variable | Notebook management |
+
+### Lifecycle Configuration for Cost Optimization
+
+> **Rule:** Use Lifecycle Configuration to stop/start notebooks (NOT terminate).
+> - Stop idle notebooks to reduce costs
+> - Start when needed
+> - Customizations persist with Lifecycle Config
+
+```python
+# Lifecycle config script to auto-stop idle notebooks
+lifecycle_config = """
+#!/bin/bash
+IDLE_TIME=3600  # 1 hour
+# Auto-stop script
+"""
+```
+
+## GPU Distributed Training
+
+| Requirement | Instance | Configuration |
+|-------------|----------|---------------|
+| GPU-intensive distributed training | ml.p4d.24xlarge | Enable EFA (Elastic Fabric Adapter) |
+| Large model training | ml.p4d.24xlarge | 8x A100 GPUs, 400 Gbps networking |
+| Cost-effective GPU | ml.g4dn.xlarge | Single T4 GPU |
+
+### EFA Configuration for Distributed Training
+
+```python
+estimator = Estimator(
+    ...
+    instance_type='ml.p4d.24xlarge',
+    instance_count=4,
+    distribution={
+        'smdistributed': {
+            'dataparallel': {'enabled': True}
+        }
+    }
+)
+# EFA automatically enabled on p4d instances for distributed training
+```
+
+> **Rule:** GPU-intensive distributed training → `ml.p4d.24xlarge` + EFA for optimal performance.
 
 ## Notebook Instance Lifecycle
 
@@ -427,10 +661,12 @@ lifecycle_config = {
 | Use Case | Notes |
 |----------|-------|
 | Many correlated features | Replace with independent components |
-| Multicollinearity in regression | Reduces dimensionality |
+| Multicollinearity in regression | Reduces dimensionality, solves multicollinearity |
 | Curse of dimensionality | Focus on high-variance components |
 
-**Critical:** Drop components with **LOW** variance (not high!)
+> **CRITICAL:** Multicollinearity → Use PCA → Drop **LOW** variance components (keep high variance!)
+> - High variance = meaningful signal
+> - Low variance = noise, drop these
 
 ### Feature Importance
 
@@ -516,3 +752,13 @@ Extract from timestamps:
 13. **Invalid hyperparameter** -> Check ranges and data types
 14. **Cost savings** -> Spot Instances + Checkpointing
 15. **Multi-algorithm HPO** -> Cannot use Warm Start
+16. **Multi-algorithm comparison** -> Separate tuning jobs per algorithm
+17. **GPU distributed training** -> ml.p4d.24xlarge + EFA
+18. **Expand hyperparameter range** -> TRANSFER_LEARNING warm start type
+19. **Autopilot regression** -> MSE metric ONLY
+20. **Split into K parts** -> K-fold cross-validation (NOT holdout)
+21. **Training code storage** -> ECR (NOT ECS, NOT S3)
+22. **Data sanitization** -> Processing Jobs (SKLearnProcessor or PySparkProcessor)
+23. **Notebook cost optimization** -> Lifecycle Configuration (stop/start, not terminate)
+24. **XGBoost tuning** -> Set RANGES (not values), MAXIMIZE auc
+25. **Multicollinearity** -> PCA (drop LOW variance components)

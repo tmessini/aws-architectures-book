@@ -85,6 +85,42 @@ flowchart TD
     class SERVERLESS,MANAGED feature
 ```
 
+## QuickSight Data Source Decision
+
+```mermaid
+flowchart TD
+    Start([QuickSight<br/>Data Source]) --> Q1{Source type?}
+
+    Q1 -->|S3, Redshift, Athena| DIRECT[Direct Connection<br/>Supported]
+    Q1 -->|RDS, Aurora| DIRECT
+    Q1 -->|DynamoDB| NOT_DIRECT[NOT Directly<br/>Supported]
+
+    NOT_DIRECT --> WORKAROUND{Workaround?}
+    WORKAROUND -->|ETL to S3| GLUE[Glue ETL<br/>→ S3 → QuickSight]
+    WORKAROUND -->|Data Pipeline| PIPE[Data Pipeline<br/>→ S3]
+
+    Start --> Q2{Need ML insights?}
+    Q2 -->|Yes| AUGMENT[QuickSight Augment<br/>ML-Powered Insights]
+    Q2 -->|No| STANDARD[Standard<br/>QuickSight]
+
+    AUGMENT --> SM_INT[Direct SageMaker<br/>Integration]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef warning fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,Q2,WORKAROUND question
+    class DIRECT,GLUE,PIPE,STANDARD,AUGMENT,SM_INT service
+    class NOT_DIRECT warning
+```
+
+> **Rules:**
+> - QuickSight does NOT directly support DynamoDB. Use Glue ETL → S3 as workaround.
+> - QuickSight Augment provides direct SageMaker integration for ML-powered insights.
+
 ## Keyword → Service Mapping
 
 | Keywords / Signals | AWS Service | Reasoning |
@@ -95,6 +131,8 @@ flowchart TD
 | ETL, serverless | Glue | Managed Spark |
 | large-scale Spark/Hadoop | EMR | Full cluster control |
 | BI dashboards | QuickSight | Managed BI |
+| inference visualization | QuickSight Augment | Direct SageMaker integration |
+| DynamoDB visualization | Glue ETL → S3 → QuickSight | DynamoDB NOT directly supported |
 | no-code data prep | Glue DataBrew | Visual profiling |
 | data lake governance | Lake Formation | Fine-grained access |
 
@@ -250,3 +288,5 @@ flowchart TD
 7. **Data lake governance** → Lake Formation
 8. **JSON → Parquet** = 6x storage, 2x speed improvement
 9. **Athena cost** → Pay per TB scanned (use Parquet!)
+10. **DynamoDB visualization** → QuickSight NOT directly supported (use Glue ETL → S3)
+11. **ML-powered insights** → QuickSight Augment (direct SageMaker integration)

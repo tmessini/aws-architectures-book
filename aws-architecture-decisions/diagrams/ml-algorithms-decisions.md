@@ -70,6 +70,7 @@ flowchart TD
     Q3 -->|Multiple objects + location| OBJ_DET[Object Detection]
 
     LINEAR --> L_USE[Logistic regression<br/>Feature importance visible]
+    LINEAR --> L_METRICS[Classification metrics:<br/>F1, Precision, Recall<br/>DISCRETE values]
     XGBOOST --> X_USE[Gradient boosting<br/>Handles missing values]
 
     %% Styling
@@ -210,10 +211,45 @@ flowchart TD
     class SEQ_USE use
 ```
 
+## Classification Type Decision
+
+```mermaid
+flowchart TD
+    Start([Classification Type]) --> Q1{Classes?}
+
+    Q1 -->|2 classes, yes/no| BINARY[Binary Classification<br/>XGBoost binary:logistic]
+    Q1 -->|3+ categories| MULTI[Multiclass Classification<br/>XGBoost multi:softmax]
+
+    BINARY --> BIN_EX[Product success: yes/no<br/>Spam: yes/no]
+    MULTI --> MULTI_EX[Benign/Malignant/Normal<br/>3+ categories = MULTICLASS]
+
+    BINARY --> BIN_METRIC[Metrics: AUC, F1]
+    MULTI --> MULTI_METRIC[Metrics: Accuracy, macro F1]
+
+    %% Styling
+    classDef algorithm fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef example fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1 question
+    class BINARY,MULTI algorithm
+    class BIN_EX,MULTI_EX,BIN_METRIC,MULTI_METRIC example
+```
+
+> **Rules:**
+> - Benign/Malignant classification: If 3+ categories (benign/malignant/normal) → MULTICLASS (NOT binary)
+> - Product success (yes/no): Binary → XGBoost `binary:logistic`
+> - Linear Learner classification: Returns DISCRETE metrics (F1, Precision, Recall)
+
 ## Keyword -> Algorithm Mapping
 
 | Keywords / Signals | Algorithm | Reasoning |
 |--------------------|-----------|-----------|
+| product success, yes/no | XGBoost binary:logistic | Binary classification |
+| benign/malignant (3+ classes) | Multiclass (NOT binary) | 3+ categories = multiclass |
+| high/low classification | Linear Learner | Classification → discrete metrics |
 | binary classification, yes/no | Linear Learner or XGBoost | binary:logistic objective |
 | customer segmentation, grouping | K-Means | Unsupervised clustering |
 | similar items, "also viewed" | KNN | Item-to-item similarity |
@@ -242,6 +278,11 @@ flowchart TD
 | DeepAR | Single time series | Standard forecasting methods work |
 | Comprehend | Custom entity types | Use Comprehend Custom Entity |
 | XGBoost | Need to explain predictions | Use Linear Learner for interpretability |
+| Semantic Segmentation | Text problems | Semantic Segmentation is for images |
+| Comprehend DetectSyntax | Understanding intent | Too granular - use DetectSentiment + DetectEntities + DetectKeyPhrases |
+| Supervised Learning | No labeled data | Use unsupervised (K-Means, RCF) |
+| Regression metrics | Classification problems | Use F1, AUC, Precision, Recall |
+| Classification metrics | Regression problems | Use MAE, MSE, RMSE |
 
 ## Algorithm Comparison Matrix
 
@@ -363,6 +404,51 @@ flowchart TD
 - **Anomaly Scores:** Returns anomaly score per data point
 - **Streaming:** Can integrate with Kinesis Data Analytics via SQL
 
+## K-Means Training Metrics
+
+| Metric | Direction | Purpose |
+|--------|-----------|---------|
+| `test:msd` | MINIMIZE | Mean squared distance to cluster center (convergence) |
+| `test:ssd` | MINIMIZE | Sum of squared distances |
+
+> **Rule:** Monitor K-Means convergence with `test:msd` metric set to MINIMIZE objective.
+
+## Reinforcement Learning
+
+| Keywords | Use Case |
+|----------|----------|
+| Ongoing optimization | Reinforcement Learning |
+| Learn from environment | Reinforcement Learning |
+| Real-time feedback loop | Reinforcement Learning |
+| Data center cooling | Reinforcement Learning |
+| Robotics navigation | Reinforcement Learning |
+
+> **Rule:** Reinforcement Learning learns from ACTIONS and REWARDS through continuous interaction with environment.
+
+## Learning Modes Comparison
+
+| Mode | Description | Speed | Use Case |
+|------|-------------|-------|----------|
+| Transfer Learning | Borrow pre-trained knowledge | FASTEST | Limited labeled data, proprietary images |
+| Incremental Learning | Add to YOUR existing model | Medium | Evolving data, model updates |
+| Online Learning | One sample at a time | SLOW | Streaming data, memory constraints |
+| Out-of-core Learning | Data too big for memory | Slow | Very large datasets |
+
+> **Rule:** Transfer Learning = FASTEST approach for limited data (borrow ImageNet, etc.)
+
+## Visualization for Feature Analysis
+
+| Variables | Chart Type | Use Case |
+|-----------|------------|----------|
+| 3 variables (x, y, size) | Bubble Chart | Show 3-dimensional relationships |
+| Feature pairs | Pairs Plot | Pairwise feature relationships |
+| Feature correlation | Covariance Matrix | Identify correlated features |
+
+> **Rules:**
+> - 3 variables → Bubble chart (x, y, size)
+> - Feature pairs → Pairs plot
+> - Correlation analysis → Covariance matrix
+
 ---
 
 # Domain-Specific Decision Maps
@@ -462,6 +548,19 @@ IF "Pre-built API needed" -> Amazon Rekognition
 2. Lambda functions (annotation consolidation + pre-labeling)
 3. Image Classification (auto-annotation)
 4. Active Learning loop (select hardest examples -> human -> retrain)
+
+> **Rule:** Auto-annotation in Ground Truth uses Lambda + Image Classification for automated labeling.
+
+### Ground Truth Annotation Consolidation
+
+| Task Type | Consolidation Method |
+|-----------|---------------------|
+| Bounding Box | Finds most similar boxes across workers, uses majority voting |
+| Semantic Segmentation | Applies smoothing function to pixel annotations |
+| Image Classification | Majority voting across worker labels |
+| Text Classification | Confidence-weighted aggregation |
+
+> Lambda functions handle automated annotation consolidation for all task types.
 
 ### CV Training Optimization
 
@@ -678,3 +777,9 @@ IF streaming anomalies -> THEN Kinesis Analytics + Random Cut Forest
 13. **Topic discovery** -> Neural Topic Model
 14. **Time series forecast** -> DeepAR
 15. **Voice recognition** -> Sequence-to-Sequence
+16. **K-Means convergence** -> test:msd or test:ssd metric, MINIMIZE
+17. **Ground Truth consolidation** -> Lambda functions (bounding box majority, segmentation smoothing)
+18. **Ground Truth auto-annotation** -> Lambda + Image Classification
+19. **Product success (yes/no)** -> XGBoost binary:logistic
+20. **Benign/malignant (3+ classes)** -> Multiclass (NOT binary)
+21. **High/low classification** -> Linear Learner (discrete metrics: F1, Precision, Recall)

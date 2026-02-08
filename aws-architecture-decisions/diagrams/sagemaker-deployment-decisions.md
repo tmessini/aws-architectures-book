@@ -17,8 +17,10 @@ flowchart TD
     Q2 -->|Spiky/Variable| AUTOSCALE[Application<br/>Auto Scaling]
     Q2 -->|Unpredictable| SERVERLESS[Serverless<br/>Inference]
 
-    BATCH --> B_NOTE[Offline processing<br/>S3 input/output]
+    BATCH --> B_NOTE[Offline processing<br/>S3 input/output<br/>No persistent endpoint]
     ASYNC --> A_NOTE[Large payloads<br/>Long processing]
+
+    BATCH --> TRANSFORMER[Use Transformer<br/>from Estimator]
 
     %% Styling
     classDef endpoint fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
@@ -134,6 +136,40 @@ flowchart TD
     class CONFIG note
 ```
 
+## MLOps Deployment Pipeline Decision
+
+```mermaid
+flowchart TD
+    Start([MLOps Pipeline]) --> Q1{Environment?}
+
+    Q1 -->|Full pipeline| STUDIO[SageMaker Studio<br/>+ CodePipeline]
+    Q1 -->|Simple deployment| SDK[SageMaker SDK<br/>direct deploy]
+
+    STUDIO --> STAGES{Deployment Stages}
+    STAGES --> DEV[Development<br/>Auto-deploy]
+    DEV --> STAGING[Staging<br/>Integration tests]
+    STAGING --> APPROVAL{Manual Approval<br/>Gate}
+    APPROVAL -->|Approved| PROD[Production<br/>Deploy]
+    APPROVAL -->|Rejected| DEV
+
+    PROD --> MONITOR[Model Monitor<br/>+ CloudWatch]
+
+    %% Styling
+    classDef pipeline fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef stage fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+    classDef approval fill:#FFB6C1,stroke:#DC143C,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,STAGES question
+    class STUDIO,SDK,PROD,MONITOR pipeline
+    class DEV,STAGING stage
+    class APPROVAL approval
+```
+
+> **Rule:** MLOps deployment MUST follow: Staging → Manual Approval → Production. Never deploy directly to production.
+
 ## Model Registry Decision
 
 ```mermaid
@@ -167,10 +203,15 @@ flowchart TD
 
 | Keywords / Signals | Configuration | Reasoning |
 |--------------------|---------------|-----------|
+| MLOps pipeline | SageMaker Studio + CodePipeline | End-to-end automation |
+| staging → production | Manual approval gate | Governance requirement |
+| reuse training transforms | Spark ML Serving | Inference pipeline consistency |
 | A/B testing | ProductionVariants on same endpoint | Traffic splitting |
 | traffic splitting | InitialVariantWeight | Percentage-based routing |
 | real-time, low latency | Real-time endpoint | Synchronous inference |
 | batch processing, offline | Batch Transform | No endpoint needed |
+| large datasets, periodic scoring | Batch Transform | No persistent endpoint |
+| batch predictions from estimator | Transformer | Extend estimator to Transformer |
 | large payload, async | Async Inference | Queue-based processing |
 | 500+ small models | Multi-Model Endpoint | Cost optimization |
 | horizontal scaling | Application Auto Scaling | Handle traffic spikes |
@@ -260,13 +301,36 @@ step_adjustments = [
 ]
 ```
 
+## Batch Transform Configuration
+
+```python
+# Create Transformer from Estimator for batch predictions
+transformer = estimator.transformer(
+    instance_count=1,
+    instance_type='ml.m5.xlarge',
+    output_path='s3://bucket/output/'
+)
+
+# Run batch transform
+transformer.transform(
+    data='s3://bucket/input/',
+    content_type='text/csv',
+    split_type='Line'
+)
+```
+
+> **Rules:**
+> - Large datasets, periodic scoring → Batch Transform (no persistent endpoint)
+> - Batch predictions → Extend Estimator to Transformer
+> - No need to maintain always-on endpoint for batch workloads
+
 ## Endpoint Type Comparison
 
 | Type | Latency | Cost Model | Best For |
 |------|---------|------------|----------|
 | Real-time | Low (<100ms) | Per instance-hour | Interactive applications |
 | Async | Variable | Per instance-hour | Large payloads, long inference |
-| Batch Transform | High (minutes) | Per job | Bulk processing |
+| Batch Transform | High (minutes) | Per job | Bulk processing, no endpoint |
 | Serverless | Variable | Per request + compute | Unpredictable traffic |
 | Multi-Model | Variable | Shared instance | Many small models |
 
@@ -421,8 +485,10 @@ flowchart TD
 |-----------|----------|
 | SageMaker Neo | Compile model for target platform (reduces latency) |
 | Inference Pipeline | Preprocessing + inference in sequence |
-| Spark ML Serving | Reuse training transforms in inference |
+| Spark ML Serving | Reuse training transforms in inference (ensures consistency) |
 | Lambda serialization | IoT inference request serialization |
+
+> **Rule:** Spark ML Serving reuses training transforms in inference pipeline. Use to ensure preprocessing consistency between training and inference.
 
 ### Inference Pipeline Configuration
 
@@ -532,18 +598,22 @@ Pending -> Approved -> Production
 
 ## Quick Reference
 
-1. **A/B testing** -> ProductionVariants on same endpoint
+1. **A/B testing** -> ProductionVariants on same endpoint (single endpoint, multiple variants)
 2. **Traffic splitting** -> InitialVariantWeight per variant
 3. **Shadow testing** -> Variant with weight=0, receives traffic copy
 4. **Real-time inference** -> Real-time endpoint (HTTPS)
 5. **Batch scoring** -> Batch Transform (no endpoint)
 6. **Async large payloads** -> Async Inference
 7. **500+ small models** -> Multi-Model Endpoint
-8. **Auto scaling** -> Target Tracking (recommended over step)
-9. **Zero-downtime update** -> UpdateEndpoint
+8. **Auto scaling spiky traffic** -> Target Tracking (RECOMMENDED over step scaling)
+9. **Zero-downtime update** -> UpdateEndpoint (modify without taking offline)
 10. **Cross-account sharing** -> AWS RAM + Model Registry
 11. **Model approval** -> Model Registry with approval workflow
 12. **Deployment steps** -> Model -> EndpointConfig -> Endpoint
 13. **Endpoint type** -> HTTPS (not REST)
 14. **Scaling metric** -> SageMakerVariantInvocationsPerInstance
 15. **Canary deployment** -> Gradual weight shift between variants
+16. **MLOps pipeline** -> SageMaker Studio + CodePipeline (staging → approval → production)
+17. **Reuse training transforms** -> Spark ML Serving (inference pipeline consistency)
+18. **Large datasets, periodic** -> Batch Transform (no persistent endpoint)
+19. **Batch predictions** -> Transformer (extend Estimator to Transformer)

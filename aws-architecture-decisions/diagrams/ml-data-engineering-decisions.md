@@ -160,6 +160,40 @@ flowchart TD
     class REDSHIFT_SPECTRUM,ATHENA,QUICKSIGHT,ICEBERG,PARQUET,FIREHOSE,GLUE,DMS service
 ```
 
+## Data Wrangler Decision
+
+```mermaid
+flowchart TD
+    Start([Data Prep Need]) --> Q1{Task?}
+
+    Q1 -->|Custom transforms| WRANGLER[Data Wrangler]
+    Q1 -->|Feature importance| QUICK_MODEL[Data Wrangler<br/>Quick Model]
+    Q1 -->|Visual profiling| WRANGLER
+
+    WRANGLER --> LANG{Language?}
+    LANG -->|Pandas| PANDAS[Pandas<br/>Transforms]
+    LANG -->|PySpark| PYSPARK[PySpark<br/>Transforms]
+    LANG -->|SQL| SQL[SQL<br/>Transforms]
+
+    QUICK_MODEL --> VIZ[Feature Importance<br/>Visualization]
+    VIZ --> INSIGHT[Quick insights<br/>before training]
+
+    %% Styling
+    classDef service fill:#90EE90,stroke:#228B22,stroke-width:2px,color:#000000
+    classDef note fill:#E6E6FA,stroke:#9370DB,stroke-width:1px,color:#000000
+    classDef question fill:#FFE4B5,stroke:#FF8C00,stroke-width:2px,color:#000000
+    classDef start fill:#ADD8E6,stroke:#4169E1,stroke-width:2px,color:#000000
+
+    class Start start
+    class Q1,LANG question
+    class WRANGLER,QUICK_MODEL,PANDAS,PYSPARK,SQL service
+    class VIZ,INSIGHT note
+```
+
+> **Rules:**
+> - Data Wrangler custom transforms: ONLY Pandas, PySpark, SQL available
+> - Feature importance analysis: Use Data Wrangler Quick Model visualization
+
 ## Document Processing Decision
 
 ```mermaid
@@ -192,6 +226,13 @@ flowchart TD
 
 | Keywords / Signals | Service | Reasoning |
 |--------------------|---------|-----------|
+| custom transforms | Data Wrangler | Pandas, PySpark, SQL only |
+| feature importance visualization | Data Wrangler Quick Model | Quick insights before training |
+| MongoDB streaming to S3 | Kinesis Firehose + Lambda | Lambda transforms → HTTP endpoint |
+| real-time JSON ingestion | Kinesis Streams + Firehose | Most efficient for real-time |
+| GZIP compression streaming | Kinesis Firehose | Firehose writes (not Lambda) |
+| MQTT messages | IoT Core | Kafka or Firehose actions |
+| real-time features ingestion | Firehose → Online FeatureGroup | Feature Store integration |
 | real-time streaming analytics | Kinesis Data Analytics | SQL on streams |
 | streaming anomaly detection | KDA + RANDOM_CUT_FOREST | Built-in ML function |
 | delivery to S3/Redshift | Kinesis Data Firehose | Managed delivery |
@@ -256,6 +297,18 @@ def lambda_handler(event, context):
 | `accuracyVsPrecision` | 0.0 - 1.0 | Higher = more precision, fewer matches |
 | `primaryKeyColumn` | Column name | Unique identifier |
 | `numberOfWorkers` | Integer | DPU allocation |
+| `precisionRecallTradeoff` | `PRECISION` / `RECALL` | Favor precision or recall |
+| `accuracyCostTradeoff` | `ACCURACY` / `COST` | Favor accuracy or processing speed |
+
+### FindMatches Use Case Configuration
+
+| Use Case | precisionRecallTradeoff | accuracyCostTradeoff | Reasoning |
+|----------|------------------------|---------------------|-----------|
+| Fraud detection | `RECALL` | `ACCURACY` | Better to flag legitimate than miss fraud |
+| Accurate matching (dedup) | `PRECISION` | `ACCURACY` | Minimize false positives |
+| Quick matching (large data) | `PRECISION` | `COST` | Speed over thoroughness |
+
+> **Rule:** Fraud detection → `precisionRecallTradeoff='RECALL'` + `accuracyCostTradeoff='ACCURACY'`
 
 ## Feature Store Architecture
 
@@ -434,11 +487,14 @@ flowchart TD
 
 | Source | Supported | Notes |
 |--------|-----------|-------|
-| Apache Kafka | Yes | PutRecord API |
-| Kinesis Data Analytics + Lambda | Yes | Lambda calls PutRecord |
-| Apache Spark Streaming | No | NOT supported |
-| Apache Spark ML Serving | No | NOT supported |
-| Apache Flink | No | NOT directly supported |
+| Apache Kafka | **Yes** | PutRecord API |
+| Kinesis + Lambda | **Yes** | Lambda calls PutRecord |
+| Kinesis Firehose → Online FeatureGroup | **Yes** | Direct integration |
+| Apache Spark Streaming | **No** | NOT supported |
+| Apache Spark ML Serving | **No** | NOT supported |
+| Apache Flink | **No** | NOT directly supported |
+
+> **Rule:** Feature Store streaming ingestion: Use Kafka OR Kinesis + Lambda. NOT Spark Streaming/Flink.
 
 ## Streaming Service Selection
 
@@ -579,9 +635,18 @@ IF third-party HTTP endpoint -> THEN Firehose + Lambda
 7. **Schema evolution** -> Glue DynamicFrames
 8. **Real-time features** -> Feature Store Online
 9. **Training features** -> Feature Store Offline
-10. **Stream to features** -> Kinesis/Kafka + Lambda + PutRecord
+10. **Stream to features** -> Kinesis/Kafka + Lambda + PutRecord (NOT Spark Streaming/Flink)
 11. **IoT to cloud** -> IoT Core Rules
 12. **Edge ML** -> IoT Greengrass
 13. **ACID on S3** -> Apache Iceberg
 14. **CDC replication** -> AWS DMS
 15. **Document search** -> Textract + Comprehend + Kendra
+16. **Fraud matching** -> FindMatches (precisionRecall='RECALL', accuracyCost='ACCURACY')
+17. **Accurate deduplication** -> FindMatches (precisionRecall='PRECISION', accuracyCost='ACCURACY')
+18. **Custom transforms** -> Data Wrangler (Pandas, PySpark, SQL ONLY)
+19. **Feature importance** -> Data Wrangler Quick Model visualization
+20. **MongoDB streaming** -> Kinesis Firehose + Lambda (HTTP endpoint)
+21. **Real-time JSON ingestion** -> Kinesis Streams + Firehose (most efficient)
+22. **GZIP compression** -> Kinesis Firehose (Firehose writes, not Lambda)
+23. **MQTT messages** -> IoT Core (Kafka or Firehose actions)
+24. **Feature Store streaming** -> Firehose → Online FeatureGroup
