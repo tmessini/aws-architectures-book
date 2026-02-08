@@ -329,4 +329,4 @@ These decision trees are synthesized from:
 
 ## License
 
-Educational use. Part of the [aws-examples](../) repository.
+Educational use. Part of the [aws-architectures-reference](../) repository.

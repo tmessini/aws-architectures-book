@@ -140,13 +140,13 @@ Plus **1600+ elimination rules** like:
 
 ```bash
 # Get the decision framework
-git clone https://github.com/TheodorosMess/aws-examples.git
+git clone https://github.com/intelliswarm-ai/aws-architectures-reference.git
 
 # Read a decision tree
-cat aws-examples/aws-architecture-decisions/diagrams/compute-decisions.md
+cat aws-architectures-reference/aws-architecture-decisions/diagrams/compute-decisions.md
 
 # Deploy a reference architecture
-cd aws-examples/serverless-api/terraform
+cd aws-architectures-reference/serverless-api/terraform
 terraform init && terraform apply
 ```
 
