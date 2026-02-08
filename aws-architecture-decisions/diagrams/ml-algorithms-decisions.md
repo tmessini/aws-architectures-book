@@ -789,6 +789,7 @@ flowchart TD
 | customer lifetime value | Survival Analysis + Regression | Churn + revenue combined |
 | millions events/min playlists | Personalize + Event Tracker + Kinesis | Real-time adaptation |
 | multi-topic email + time | Comprehend multi-label + Regression | Topics as features |
+| player skill matchmaking | K-Means + real-time lookup | Cluster similar players |
 
 ## Elimination Rules
 
@@ -1558,3 +1559,4 @@ IF streaming anomalies -> THEN Kinesis Analytics + Random Cut Forest
 44. **Customer lifetime value** -> Survival Analysis + Regression
 45. **Real-time playlists millions/min** -> Personalize + Event Tracker + Kinesis
 46. **Multi-topic email + resolution time** -> Comprehend multi-label + Regression
+47. **Player skill matchmaking** -> K-Means clustering + real-time lookup

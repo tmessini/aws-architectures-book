@@ -1,19 +1,9 @@
-# AWS Architectural Trade-offs & Decision Trees
-
-A collection of decision diagrams to help architects make informed choices when designing AWS solutions. Each diagram maps **keywords/requirements** to **services** with clear reasoning for eliminations.
-
-## How to Use This Guide
-
-1. **Identify the requirement** from stakeholders (cost, performance, availability, etc.)
-2. **Find the relevant decision tree** below
-3. **Follow the flowchart** based on your specific constraints
-4. **Apply elimination rules** to validate your choice
 
 ---
 
 ## Decision Diagrams Index
 
-### Core Infrastructure (12 Decision Trees)
+### Core Infrastructure (12 Decision Trees, 100+ Scenarios)
 
 | Category | Diagram | Key Decision Points |
 |----------|---------|---------------------|
@@ -34,9 +24,9 @@ A collection of decision diagrams to help architects make informed choices when 
 
 ## Machine Learning Decision Trees
 
-> **Comprehensive ML/AI coverage for AWS ML Specialty certification and production ML systems.**
+> **Comprehensive ML/AI coverage for production ML systems and architectural decision-making.**
 
-The ML decision trees provide end-to-end guidance from algorithm selection through deployment and security—the complete ML lifecycle on AWS.
+The ML decision trees provide end-to-end guidance from algorithm selection through deployment and security—the complete ML lifecycle on AWS. **200+ decision scenarios** with Mermaid flowcharts covering real-world ML architecture patterns.
 
 ### ML Service Selection
 
@@ -44,15 +34,15 @@ The ML decision trees provide end-to-end guidance from algorithm selection throu
 |----------|---------|---------------------|
 | [AI & ML Services](#ai--ml) | [ai-ml-decisions.md](./diagrams/ai-ml-decisions.md) | Bedrock vs SageMaker vs Comprehend vs Textract vs Rekognition |
 
-### ML Algorithm & Model Decisions (5 Decision Trees)
+### ML Algorithm & Model Decisions (5 Decision Trees, 200+ Scenarios)
 
-| Category | Diagram | Coverage |
-|----------|---------|----------|
-| **ML Algorithms** | [ml-algorithms-decisions.md](./diagrams/ml-algorithms-decisions.md) | NLP, Computer Vision, Time Series, Anomaly Detection, Recommendations |
-| **SageMaker Training** | [sagemaker-training-decisions.md](./diagrams/sagemaker-training-decisions.md) | HPO (Bayesian vs Random), Warm Pools, Pipe Mode, Feature Engineering |
-| **SageMaker Deployment** | [sagemaker-deployment-decisions.md](./diagrams/sagemaker-deployment-decisions.md) | A/B Testing, Multi-Model Endpoints, Auto Scaling, Shadow Testing |
-| **ML Data Engineering** | [ml-data-engineering-decisions.md](./diagrams/ml-data-engineering-decisions.md) | Kinesis, Glue, Feature Store, IoT, Lake House |
-| **ML Evaluation & Security** | [ml-evaluation-security-decisions.md](./diagrams/ml-evaluation-security-decisions.md) | Metrics (F1/MAE), Cross-Validation, VPC Isolation, KMS Encryption |
+| Category | Diagram | Coverage | Scenarios |
+|----------|---------|----------|-----------|
+| **ML Algorithms** | [ml-algorithms-decisions.md](./diagrams/ml-algorithms-decisions.md) | NLP, Computer Vision, Time Series, Anomaly Detection, Recommendations, Graph ML, RL | 47 |
+| **SageMaker Training** | [sagemaker-training-decisions.md](./diagrams/sagemaker-training-decisions.md) | HPO (Bayesian/Random/Hyperband), Warm Pools, Pipe Mode, Feature Engineering, Distributed Training | 51 |
+| **SageMaker Deployment** | [sagemaker-deployment-decisions.md](./diagrams/sagemaker-deployment-decisions.md) | A/B Testing, Multi-Model Endpoints, Auto Scaling, Shadow Testing, Canary Deployment, Serverless Inference | 39 |
+| **ML Data Engineering** | [ml-data-engineering-decisions.md](./diagrams/ml-data-engineering-decisions.md) | Kinesis, Glue, Feature Store, IoT, Lake House, Data Lineage, Streaming, Apache Hudi | 40+ |
+| **ML Evaluation & Security** | [ml-evaluation-security-decisions.md](./diagrams/ml-evaluation-security-decisions.md) | Metrics (F1/MAE), Cross-Validation, VPC Isolation, KMS Encryption, Drift Detection, DR | 41 |
 
 ### ML Quick Reference
 
@@ -61,10 +51,17 @@ The ML decision trees provide end-to-end guidance from algorithm selection throu
 | Text classification | BlazingText, BERT | SageMaker / Comprehend |
 | Object detection | YOLO, Faster R-CNN | SageMaker / Rekognition |
 | Time series forecast | DeepAR, Prophet | SageMaker / Forecast |
-| Anomaly detection | Random Cut Forest | SageMaker / Lookout |
-| Recommendations | Factorization Machines | SageMaker / Personalize |
+| Anomaly detection | Random Cut Forest | SageMaker / Kinesis Analytics |
+| Recommendations | Factorization Machines, Object2Vec | SageMaker / Personalize |
 | Tabular prediction | XGBoost, Linear Learner | SageMaker |
 | Generative AI | Claude, Titan | Bedrock |
+| Graph embeddings | Neptune ML, DGL | Neptune / SageMaker |
+| Streaming features | Kinesis + Managed Flink | Feature Store |
+| Customer segmentation | K-Means, PCA | SageMaker |
+| Multi-location forecast | DeepAR (global model) | SageMaker |
+| Real-time personalization | User-Personalization recipe | Personalize |
+| Model explainability | SHAP, Clarify | SageMaker Clarify |
+| Data lineage | Glue + Lake Formation | Data Catalog |
 
 ---
 
@@ -115,6 +112,24 @@ Use these to quickly eliminate wrong choices:
 | "High IOPS + disposable nodes" | EBS | Instance Store |
 | "Private hosted zone not resolving" | Code fix | Check VPC DNS settings |
 | "ASG not terminating unhealthy" | Configuration issue | Check grace period |
+
+### ML-Specific Elimination Rules
+
+| If You See... | Eliminate... | Choose... |
+|---------------|--------------|-----------|
+| "Random Cut Forest" | GPU instances | CPU only (ml.m5, ml.c5) |
+| "Time series validation" | K-Fold | TimeSeriesSplit |
+| "Multi-algorithm HPO" | Warm Start | Separate tuning jobs |
+| "Real-time recommendations" | Batch inference | Personalize + Event Tracker |
+| "50M+ categorical values" | One-Hot Encoding | Feature Hashing |
+| "Frequently bought together" | Factorization Machines | Object2Vec |
+| "Graph data 10M+ nodes" | Manual features | Neptune ML + DGL |
+| "Variable traffic 90% idle" | Real-time endpoint | Serverless Inference |
+| "Model explainability audit" | Standard S3 | S3 Object Lock + KMS |
+| "Feature Store PII" | Store raw PII | Mask before ingestion |
+| "Distributed training timeout" | Single AZ | EFA + same AZ + NCCL vars |
+| "5000 models sporadic" | Separate endpoints | Multi-Model Endpoint |
+| "20x traffic spikes" | Target tracking alone | Pre-warm + Step Scaling |
 
 ---
 

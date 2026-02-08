@@ -6,9 +6,9 @@
 
 <p align="center">
   <a href="./aws-architecture-decisions"><img src="https://img.shields.io/badge/Decision%20Trees-18-blue?style=for-the-badge" alt="Decision Trees"></a>
+  <a href="./aws-architecture-decisions"><img src="https://img.shields.io/badge/Decision%20Scenarios-200-orange?style=for-the-badge" alt="Scenarios"></a>
   <a href="."><img src="https://img.shields.io/badge/Reference%20Architectures-16-green?style=for-the-badge" alt="Projects"></a>
-  <a href="./aws-architecture-decisions"><img src="https://img.shields.io/badge/Elimination%20Rules-500%2B-purple?style=for-the-badge" alt="Rules"></a>
-  <a href="https://aws.amazon.com"><img src="https://img.shields.io/badge/AWS-Certified-FF9900?style=for-the-badge&logo=amazon-aws" alt="AWS"></a>
+  <a href="./aws-architecture-decisions"><img src="https://img.shields.io/badge/Elimination%20Rules-1600%2B-purple?style=for-the-badge" alt="Rules"></a>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ AWS documentation tells you *what* each service does. It never tells you **when 
 
 ## The Solution
 
-**18 decision trees** that give you the exact logic AWS Solutions Architects use:
+**18 decision trees** with **200 decision scenarios** and **1600+ elimination rules** that give you the exact logic AWS Solutions Architects use:
 
 ```
 Requirement: "Real-time streaming with ordering"
@@ -41,7 +41,7 @@ Requirement: "Real-time streaming with ordering"
 │       └── No → SQS FIFO
 ```
 
-Plus **500+ elimination rules** like:
+Plus **1600+ elimination rules** like:
 
 | When you see... | Eliminate | Choose |
 |-----------------|-----------|--------|
@@ -50,6 +50,10 @@ Plus **500+ elimination rules** like:
 | "Execution > 15 minutes" | Lambda | Fargate |
 | "Windows file shares + Active Directory" | EFS | FSx for Windows |
 | "Pod-level AWS permissions in EKS" | Node IAM role | IRSA |
+| "Random Cut Forest algorithm" | GPU instances | CPU only (ml.m5, ml.c5) |
+| "Time series cross-validation" | K-Fold | TimeSeriesSplit |
+| "5000 models sporadic access" | Separate endpoints | Multi-Model Endpoint |
+| "Graph data 10M+ nodes" | Manual features | Neptune ML + DGL |
 
 ---
 
@@ -75,13 +79,13 @@ Plus **500+ elimination rules** like:
 - [Migration](./aws-architecture-decisions/diagrams/migration-decisions.md) - DMS, hybrid patterns
 - [High Availability](./aws-architecture-decisions/diagrams/high-availability-decisions.md) - DR patterns
 
-**ML/AI Deep Dive**
+**ML/AI Deep Dive (158 scenarios)**
 - [AI/ML Services](./aws-architecture-decisions/diagrams/ai-ml-decisions.md) - Bedrock vs SageMaker
-- [ML Algorithms](./aws-architecture-decisions/diagrams/ml-algorithms-decisions.md) - 15+ algorithms
-- [SageMaker Training](./aws-architecture-decisions/diagrams/sagemaker-training-decisions.md) - HPO, Warm Pools
-- [SageMaker Deployment](./aws-architecture-decisions/diagrams/sagemaker-deployment-decisions.md) - A/B, Multi-model
-- [ML Data Engineering](./aws-architecture-decisions/diagrams/ml-data-engineering-decisions.md) - Feature Store
-- [ML Security](./aws-architecture-decisions/diagrams/ml-evaluation-security-decisions.md) - VPC, encryption
+- [ML Algorithms](./aws-architecture-decisions/diagrams/ml-algorithms-decisions.md) - 31 scenarios: NLP, CV, Time Series, Graph ML
+- [SageMaker Training](./aws-architecture-decisions/diagrams/sagemaker-training-decisions.md) - 29 scenarios: HPO, Distributed, Feature Engineering
+- [SageMaker Deployment](./aws-architecture-decisions/diagrams/sagemaker-deployment-decisions.md) - 23 scenarios: Canary, MME, Auto Scaling
+- [ML Data Engineering](./aws-architecture-decisions/diagrams/ml-data-engineering-decisions.md) - 40 scenarios: Feature Store, Streaming, Lineage
+- [ML Evaluation & Security](./aws-architecture-decisions/diagrams/ml-evaluation-security-decisions.md) - 32 scenarios: Drift, DR, Compliance
 
 </td>
 <td width="50%" valign="top">
@@ -125,6 +129,7 @@ Plus **500+ elimination rules** like:
 | **Decision logic** - *why* to choose a service | Just describes services | "Use X" without alternatives |
 | **Elimination rules** - what to rule out first | Buried in FAQs | Never mentioned |
 | **Trade-off matrices** - cost vs performance vs ops | Scattered across pages | Ignored |
+| **ML algorithm selection** - 47 scenarios with flowcharts | Algorithm list only | Single algorithm focus |
 | **Dual IaC** - Terraform + CloudFormation | Pick one | Often neither |
 | **Cost estimates** - monthly projections | Pricing calculator only | Rarely discussed |
 | **Production patterns** - DLQs, idempotency, observability | Reference only | Happy path only |
@@ -150,6 +155,7 @@ terraform init && terraform apply
 ## Perfect For
 
 - **Production Architecture** - Real decision patterns, not toy examples
+- **ML Systems Design** - 158 ML scenarios from algorithms to deployment
 - **Team Standards** - Shareable decision framework
 - **Learning AWS** - Understand *why*, not just *how*
 
@@ -295,7 +301,9 @@ Find projects by AWS service for quick navigation:
 
 ## Architecture Decision Library
 
-A comprehensive knowledge library for making informed AWS architectural decisions. Contains decision trees, trade-off matrices, and elimination rules for choosing the right AWS services.
+A comprehensive knowledge library with **200 decision scenarios** and **1600+ elimination rules** for making informed AWS architectural decisions. Contains decision trees, trade-off matrices, and elimination rules for choosing the right AWS services.
+
+### Core Infrastructure
 
 | Category | Key Decisions |
 |----------|---------------|
@@ -311,7 +319,17 @@ A comprehensive knowledge library for making informed AWS architectural decision
 | [Analytics](./aws-architecture-decisions/diagrams/analytics-decisions.md) | Athena vs Redshift vs EMR, data lakes |
 | [Containers](./aws-architecture-decisions/diagrams/containers-decisions.md) | ECS vs EKS, Fargate, IRSA |
 | [High Availability](./aws-architecture-decisions/diagrams/high-availability-decisions.md) | DR patterns, Multi-AZ, Aurora Global |
-| [AI & ML](./aws-architecture-decisions/diagrams/ai-ml-decisions.md) | Comprehend, Textract, Rekognition, Bedrock |
+
+### ML/AI Deep Dive (158 scenarios)
+
+| Category | Scenarios | Key Decisions |
+|----------|-----------|---------------|
+| [AI/ML Services](./aws-architecture-decisions/diagrams/ai-ml-decisions.md) | 3 | Bedrock vs SageMaker vs Comprehend vs Rekognition |
+| [ML Algorithms](./aws-architecture-decisions/diagrams/ml-algorithms-decisions.md) | 31 | NLP, Computer Vision, Time Series, Graph ML, Recommendations |
+| [SageMaker Training](./aws-architecture-decisions/diagrams/sagemaker-training-decisions.md) | 29 | HPO strategies, Distributed Training, Feature Engineering |
+| [SageMaker Deployment](./aws-architecture-decisions/diagrams/sagemaker-deployment-decisions.md) | 23 | Canary, Multi-Model, Serverless, Auto Scaling |
+| [ML Data Engineering](./aws-architecture-decisions/diagrams/ml-data-engineering-decisions.md) | 40 | Feature Store, Streaming, Data Lineage, Apache Hudi |
+| [ML Evaluation & Security](./aws-architecture-decisions/diagrams/ml-evaluation-security-decisions.md) | 32 | Drift Detection, DR, Compliance, Explainability |
 
 [View full decision library →](./aws-architecture-decisions/README.md)
 

@@ -1445,3 +1445,9 @@ flowchart TD
 43. **Custom libraries + 500GB sequential** -> Extend DL Container + Pipe Mode
 44. **Medical imaging + class imbalance** -> Transfer Learning + Class Weights + GradCAM
 45. **Reduce 6h to 2h training** -> Distributed Data Parallel + FSx Lustre
+46. **Custom algorithm metric tracking** -> MetricDefinitions with regex patterns
+47. **Reproducible training results** -> RandomSeed + deterministic operations
+48. **Insurance fraud suspicious performance** -> Target leakage investigation
+49. **Rare event (0.1%) feature engineering** -> Aggregated + velocity + interaction features
+50. **Quick exploratory analysis** -> Athena + Data Wrangler (serverless)
+51. **Multi-SKU retail forecasting** -> Global DeepAR + hierarchical reconciliation
