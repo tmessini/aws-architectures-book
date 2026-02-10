@@ -164,11 +164,14 @@ terraform init && terraform apply
 ## Author
 
 <a href="https://www.linkedin.com/in/messinis/">
-  <img src="https://images.credly.com/size/110x110/images/0e284c3f-5164-4b21-8660-0d84737941bc/image.png" alt="AWS Certified" align="left" style="margin-right: 15px;">
+  <img src="https://images.credly.com/size/110x110/images/0e284c3f-5164-4b21-8660-0d84737941bc/image.png" alt="AWS Certified Solutions Architect" align="left" style="margin-right: 15px;">
+</a>
+<a href="https://www.linkedin.com/in/messinis/">
+  <img src="https://images.credly.com/size/110x110/images/778bde6c-ad1c-4312-ac33-2fa40d50a147/image.png" alt="AWS Certified Machine Learning - Specialty" align="left" style="margin-right: 15px;">
 </a>
 
 **Theodoros Messinis**
-AWS Certified Solutions Architect
+AWS Certified Solutions Architect | AWS Certified Machine Learning – Specialty
 
 [LinkedIn](https://www.linkedin.com/in/messinis/) · [AWS Certifications](https://www.credly.com/users/theodoros-messinis/badges)
 
