@@ -25,7 +25,7 @@
         <jasperreports.version>6.21.0</jasperreports.version>
         <poi.version>5.2.5</poi.version>
         <mapstruct.version>1.5.5.Final</mapstruct.version>
-        <lombok.version>1.18.30</lombok.version>
+        <lombok.version>1.18.44</lombok.version>
     </properties>
 
     <dependencies>
