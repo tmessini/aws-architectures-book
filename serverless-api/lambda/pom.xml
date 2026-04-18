@@ -28,7 +28,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- AWS SDK -->
-        <aws.sdk.version>2.29.14</aws.sdk.version>
+        <aws.sdk.version>2.42.36</aws.sdk.version>
         <aws.lambda.java.core.version>1.2.3</aws.lambda.java.core.version>
         <aws.lambda.java.events.version>3.14.0</aws.lambda.java.events.version>
 
