@@ -44,7 +44,7 @@
 
         <!-- Testing -->
         <junit.version>5.11.3</junit.version>
-        <mockito.version>5.14.2</mockito.version>
+        <mockito.version>5.23.0</mockito.version>
 
         <!-- Plugins -->
         <maven.shade.plugin.version>3.6.0</maven.shade.plugin.version>
