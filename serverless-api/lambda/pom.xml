@@ -33,7 +33,7 @@
         <aws.lambda.java.events.version>3.14.0</aws.lambda.java.events.version>
 
         <!-- Powertools -->
-        <powertools.version>2.0.0</powertools.version>
+        <powertools.version>2.10.0</powertools.version>
 
         <!-- Logging -->
         <slf4j.version>2.0.16</slf4j.version>
