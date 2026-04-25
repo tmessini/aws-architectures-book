@@ -25,5 +25,5 @@ types-requests>=2.32.0
 bandit>=1.7.0
 
 # Documentation
-mkdocs>=1.6.0
+mkdocs>=1.6.1
 mkdocs-material>=9.5.0
