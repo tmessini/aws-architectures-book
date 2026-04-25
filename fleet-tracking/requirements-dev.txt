@@ -12,7 +12,7 @@ mypy>=1.13.0
 black>=24.0.0
 
 # Type Stubs
-types-boto3>=1.0.0
+types-boto3>=1.42.96
 
 # Development
 ipython>=8.0.0
