@@ -8,7 +8,7 @@ xgboost>=2.1.0
 joblib>=1.4.0
 
 # Feature engineering
-nltk>=3.9.0
+nltk>=3.9.4
 
 # Metrics and evaluation
 matplotlib>=3.9.0
